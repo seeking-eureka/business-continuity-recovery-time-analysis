@@ -43,7 +43,7 @@ To regenerate the data or the seed sweep: `python scripts/simulate_bcp_incidents
 ├── _brand.yml
 ├── _quarto.yml
 ├── data/                      # synthetic incidents and the seed sweep
-├── docs/                      # rendered site and verification.txt
+├── docs/                      # rendered site (generated)
 ├── verification.txt           # verify.py output
 ├── index.qmd                  # the report
 ├── license.qmd
