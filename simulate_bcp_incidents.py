@@ -204,6 +204,7 @@ def apply_censoring(df: pd.DataFrame) -> pd.DataFrame:
     # Replace recovery_hours with observable maximum for censored rows
     observable_max = (SNAPSHOT_DATE - df["start_dt"]).dt.total_seconds() / 3600
     observable_max = observable_max.clip(lower=0.5)
+    df["true_recovery_hours"] = df["recovery_hours"]
     df.loc[censored, "recovery_hours"] = observable_max[censored]
     df["censored"] = censored
     return df
@@ -257,7 +258,7 @@ def simulate_incidents(n: int = N_INCIDENTS) -> pd.DataFrame:
     col_order = [
         "incident_id", "incident_type", "severity", "start_dt",
         "outage_hours", "recovery_hours", "rto_target_hours",
-        "rto_met", "censored",
+        "rto_met", "censored", "true_recovery_hours",
     ]
     return df[col_order]
 
