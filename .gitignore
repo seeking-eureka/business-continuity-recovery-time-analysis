@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 .quarto/
 /site_libs/
+
+/.quarto/
+**/*.quarto_ipynb
+docs/search.json

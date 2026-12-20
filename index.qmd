@@ -1,652 +1,705 @@
 ---
 title: "When the Clock Starts Ticking: A Survival Analysis of Business Continuity Recovery Times"
-subtitle: "Quantifying RTO achievement across information security, infrastructure, and third-party incidents"
-abstract: "Recovery time objectives exist on paper for every firm. Whether they hold under real incident conditions is a different question entirely. This analysis applies survival analysis — specifically the Kaplan-Meier estimator — to 800 simulated business continuity incidents across three incident categories to quantify where RTO commitments break down, by how much, and why the standard mean-based reporting framework obscures the answer. </br> </br> 
-
-Historically, infrastructure incidents breach their stated 8-hour RTO in roughly half of cases, despite producing the shortest median recovery times of any incident type. Information security incidents carry the heaviest tail risk, with 5% of events extending beyond 180 hours. Third-party incidents are the most variable category relative to their RTO target. Censored observations — incidents still open at the analysis snapshot date — are handled explicitly throughout, ensuring that the survival curves reflect the full uncertainty of the at-risk population rather than only completed recoveries."
+subtitle: "A simulation study of RTO achievement across cyber, infrastructure and third-party incidents"
 author: "Patrick Lefler"
 date: "April 14, 2026"
-
-format:
-  html:
-    theme:
-      - sandstone
-      - custom.scss
-    toc: true
-    toc-depth: 3
-    toc-title: "Contents"
-    toc-location: right
-    number-sections: false
-    smooth-scroll: true
-    code-fold: true
-    code-tools: false
-    code-summary: "Show code"
-    fig-align: center
-    fig-width: 9
-    fig-height: 5.5
-    lightbox: true
-    self-contained: true
- 
-
-brand: _brand.yml
-
-execute:
-  echo: true
-  warning: false
-  message: false
-  cache: false
 ---
 
 ```{python}
 #| label: setup
 #| include: false
 
+import hashlib
+import importlib
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from scipy import stats
-from scipy.stats import norm
-from lifelines import KaplanMeierFitter
-from lifelines.statistics import multivariate_logrank_test
-import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import plotly.io as pio
 from great_tables import GT, style, loc
-import warnings
-warnings.filterwarnings("ignore")
+from lifelines import CoxPHFitter, NelsonAalenFitter
+from lifelines.statistics import proportional_hazard_test
+from scipy import stats
 
-# Ensure plotly.js is embedded once across all figures
-pio.renderers.default = "notebook"
+sys.path.insert(0, str(Path("scripts").resolve()))
+import bcp_analysis as ba
+import simulate_bcp_incidents as sim
 
-RNG_SEED = 42
-rng = np.random.default_rng(RNG_SEED)
+pio.renderers.default = "notebook_connected"
+
+TYPES = sim.TYPES
+RTO = sim.RTO_TARGETS
+LABELS = ba.LABELS
+PALETTE = {"cyber": "#D85A30", "infrastructure": "#378ADD", "third_party": "#1D9E75"}
+RGBA = {"cyber": "216,90,48", "infrastructure": "55,138,221", "third_party": "29,158,117"}
+TARGET_ACHIEVEMENT = 0.80
+NOTIFICATION_CAP_H = 1.5
+LONG_TAIL_H = 168.0
+EXCEED_H = 48.0
+ALT_RTO_H = 12.0
 ```
 
 ```{python}
-#| label: simulate-data
+#| label: load-data
 #| include: false
 
-# ── Import simulation module ──────────────────────────────────────────────────
-# Source the simulation script. In production, replace with:
-# df = pd.read_csv("data/bcp_incidents.csv", parse_dates=["start_dt"])
-# For reproducibility, we call simulate_incidents() directly.
+df = ba.add_event(sim.load_incidents())
 
-exec(open("simulate_bcp_incidents.py").read())
-df = simulate_incidents(N_INCIDENTS)
+# The analysed data must be exactly what the generator produces for the stated seed.
+regen = sim.simulate_incidents()
+assert hashlib.sha256(sim.CSV_PATH.read_bytes()).hexdigest() == sim.csv_sha256(regen), \
+    "data/bcp_incidents.csv differs from simulate_incidents(seed=42)"
+DATA_HASH = hashlib.sha256(sim.CSV_PATH.read_bytes()).hexdigest()
 
-# ── Derived columns useful across sections ────────────────────────────────────
-df["year"]          = df["start_dt"].dt.year
-df["quarter"]       = df["start_dt"].dt.to_period("Q").astype(str)
-df["rto_excess_h"]  = (df["recovery_hours"] - df["rto_target_hours"]).clip(lower=0)
-df["event"]         = (~df["censored"]).astype(int)   # lifelines convention: 1 = event observed
+df_inf = ba.add_event(sim.simulate_incidents(informative_censoring=True))
+sweep = pd.read_csv("data/seed_sweep.csv")
 
-# ── Colour palette (consistent across all figures) ───────────────────────────
-PALETTE = {
-    "cyber":          "#D85A30",   # coral-400
-    "infrastructure": "#378ADD",   # blue-400
-    "third_party":    "#1D9E75",   # teal-400
-}
+est = ba.estimator_table(df).set_index("type")
+est_inf = ba.estimator_table(df_inf).set_index("type")
+kmf = {t: ba.fit_km(g, LABELS[t]) for t, g in ba.type_frames(df).items()}
+lr = ba.logrank(df)
+pw = ba.pairwise_table(df)
+cv = ba.cv_table(df).set_index("type")["cv"]
 
-TYPE_LABELS = {
-    "cyber":          "Cyber",
-    "infrastructure": "Infrastructure",
-    "third_party":    "Third-party",
-}
+assert ((est["km_median_lo"] <= est["km_median"]) & (est["km_median"] <= est["km_median_hi"])).all()
+assert est["km_p_exceed_rto"].between(0, 1).all()
 
-df["type_label"] = df["incident_type"].map(TYPE_LABELS)
+# ── formatting helpers ──────────────────────────────────────────────────────
+def hrs(x, d=0):
+    return "not reached" if pd.isna(x) else f"{x:,.{d}f} hours"
+
+def num(x, d=0):
+    return "not reached" if pd.isna(x) else f"{x:,.{d}f}"
+
+def pct(x, d=0):
+    return f"{100 * x:.{d}f}%"
+
+def ci_str(lo, hi, d=0, unit=""):
+    return f"{num(lo, d)} to {num(hi, d)}{unit}"
+
+def seed_band(col, d=0, scale=1.0, unit=""):
+    v = sweep[col].dropna() * scale
+    q = v.quantile([0.025, 0.5, 0.975])
+    return f"median {q[0.5]:,.{d}f}{unit}, 95% of seeds {q[0.025]:,.{d}f} to {q[0.975]:,.{d}f}{unit}"
+
+n_total = len(df)
+n_cens = int(df["censored"].sum())
+ACH = {t: ba.km_achievement(g, RTO[t]) for t, g in ba.type_frames(df).items()}
+NOTE = f"Sample: {n_total} simulated incidents, {n_cens} censored (seed {sim.RNG_SEED})."
+
+# Infrastructure: analytic probability of recovery within the RTO vs KM
+infra_k, infra_scale = sim.INFRA_RECOVERY["k"], sim.INFRA_RECOVERY["scale"]
+infra_analytic_8 = stats.weibull_min.cdf(RTO["infrastructure"], c=infra_k, scale=infra_scale)
+infra_analytic_12 = stats.weibull_min.cdf(ALT_RTO_H, c=infra_k, scale=infra_scale)
+infra_analytic_median = stats.weibull_min.median(c=infra_k, scale=infra_scale)
+infra_km_12 = ba.km_achievement(df[df["incident_type"] == "infrastructure"], ALT_RTO_H)
+derived = {t: ba.derived_rto(kmf[t], TARGET_ACHIEVEMENT) for t in TYPES}
+
+cyber_p95_analytic = stats.lognorm.ppf(0.95, s=sim.CYBER_RECOVERY["sigma"], scale=np.exp(sim.CYBER_RECOVERY["mu"]))
+cyber_mean_analytic = stats.lognorm.mean(s=sim.CYBER_RECOVERY["sigma"], scale=np.exp(sim.CYBER_RECOVERY["mu"]))
+cyber_s168_analytic = stats.lognorm.sf(LONG_TAIL_H, s=sim.CYBER_RECOVERY["sigma"], scale=np.exp(sim.CYBER_RECOVERY["mu"]))
+
+realised = {t: stats.spearmanr(g["outage_hours"], g["true_recovery_hours"])[0]
+            for t, g in df.groupby("incident_type")}
+latent_spearman = 6 / np.pi * np.arcsin(sim.COPULA_RHO / 2)
+
+# Third-party notification what-if
+tp = df[df["incident_type"] == "third_party"].copy()
+known = tp["notification_hours"].notna()
+cap_shift = (tp["notification_hours"] - NOTIFICATION_CAP_H).clip(lower=0).fillna(0)
+tp_cap = tp.assign(recovery_hours=(tp["recovery_hours"] - cap_shift).clip(lower=0.01))
+tp_post = tp.assign(recovery_hours=(tp["recovery_hours"] - tp["notification_hours"].fillna(0)).clip(lower=0.01))
+tp_rto = RTO["third_party"]
+tp_breach_actual = 1 - ACH["third_party"][0]
+tp_breach_cap = 1 - ba.km_achievement(tp_cap, tp_rto)[0]
+tp_breach_post = 1 - ba.km_achievement(tp_post, tp_rto)[0]
+tp_notif_median = tp["notification_hours"].median()
+tp_notif_p_over_cap = (tp.loc[known, "notification_hours"] > NOTIFICATION_CAP_H).mean()
+
+# Cox model
+cox_df = pd.DataFrame({
+    "recovery_hours": df["recovery_hours"], "event": df["event"],
+    "infrastructure": (df["incident_type"] == "infrastructure").astype(int),
+    "third_party": (df["incident_type"] == "third_party").astype(int),
+    "sev_P1": (df["severity"] == "P1").astype(int),
+    "sev_P2": (df["severity"] == "P2").astype(int),
+})
+cph = CoxPHFitter().fit(cox_df, "recovery_hours", "event")
+ph_test = proportional_hazard_test(cph, cox_df, time_transform="rank").summary
+sev_counts = df.groupby(["incident_type", "severity"]).size().unstack(fill_value=0)
+sev_rate = df.groupby("severity")["censored"].mean()
 ```
+
+```{python}
+#| label: helpers
+#| include: false
+
+def show(frame, **kw):
+    return (GT(frame, **kw)
+            .tab_style(style=style.text(weight="bold"), locations=loc.column_labels())
+            .tab_options(table_font_size="13px"))
+
+def base_layout(fig, height=440, **kw):
+    fig.update_layout(
+        height=height, margin=dict(l=60, r=30, t=50, b=60),
+        plot_bgcolor="white", paper_bgcolor="white",
+        font_family="Source Sans Pro, sans-serif",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0), **kw)
+    fig.update_xaxes(showgrid=True, gridcolor="#eeeeee")
+    fig.update_yaxes(showgrid=True, gridcolor="#eeeeee")
+    return fig
+
+def with_ci(e, v, lo, hi, d=1, scale=1.0, unit=""):
+    return f"{e[v] * scale:.{d}f}{unit} [{e[lo] * scale:.{d}f}, {e[hi] * scale:.{d}f}]"
+```
+
+## Introduction
+
+Recovery time objectives (RTOs) are among the most quoted numbers in business continuity management, yet they are usually reported as an average against a target. This study asks what changes when recovery time is treated as time-to-event data: incidents still open when the data are pulled are right-censored, and the Kaplan-Meier (KM) estimator uses them instead of discarding them.
+
+The data are simulated: `{python} n_total` incidents across three types, with every parameter an assumption of the author (see the callout below). Because the simulator keeps each incident's true recovery time, every estimator can be checked against the truth, which real incident logs never allow.
+
+The headline results, each quoted with the spread across `{python} len(sweep)` simulation seeds:
+
+- **Infrastructure.** The probability of meeting the `{python} f"{RTO['infrastructure']:g}"`-hour RTO is `{python} pct(ACH['infrastructure'][0])` by Kaplan-Meier (95% CI `{python} pct(ACH['infrastructure'][1])` to `{python} pct(ACH['infrastructure'][2])`); across seeds `{python} seed_band('infrastructure_achievement', 0, 100, '%')`. That is a consequence of the parameters chosen, not a discovery (see [Infrastructure](#sec-infrastructure)).
+- **Cyber.** The tail is long: the KM 95th percentile is `{python} hrs(est.loc['cyber', 'km_p95'])` (seeds: `{python} seed_band('cyber_km_p95', 0, 1, ' hours')`). The naive mean of completed incidents, `{python} hrs(est.loc['cyber', 'naive_mean'])`, sits far below the true mean of `{python} hrs(est.loc['cyber', 'true_mean'])`.
+- **Third-party.** The probability of meeting the `{python} f"{RTO['third_party']:g}"`-hour RTO is `{python} pct(ACH['third_party'][0])` (seeds: `{python} seed_band('third_party_achievement', 0, 100, '%')`). Whether splitting vendor notification from recovery would help is examined with an explicit notification variable.
+- **Method.** With censoring that depends on incident duration, the naive median for cyber incidents is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1))` below the truth, against `{python} pct(abs(est_inf.loc['cyber', 'km_median'] / est_inf.loc['cyber', 'true_median'] - 1))` off for KM. With censoring unrelated to duration the two agree closely (see [Does survival analysis change the answer?](#sec-ground-truth)).
+
+::: {.callout-warning icon="false"}
+## What this study can and cannot show
+
+This is a methods demonstration with known ground truth, not an empirical study of how incidents behave. Every distribution, incident mix, RTO and censoring rule is an illustrative assumption. The differences between incident types, and the log-rank test that detects them, are guaranteed by simulating three different distribution families; they are not evidence about real firms. What the study can show is how well each estimator recovers a known truth under stated censoring, and how much of any headline number is sampling noise.
+:::
 
 ## Background
 
-Recovery time objectives are one of the most cited metrics in business continuity management. They appear in board risk appetites, regulatory filings under NIST, DORA and SR 11-7, and vendor contracts. What they rarely appear in is a rigorous quantitative analysis of whether they are actually met.
+RTOs appear in board risk appetites, supervisory expectations and vendor contracts. Frameworks that ask firms to define and test recovery objectives include NIST SP 800-34 ([contingency planning guide](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)), the FFIEC [Business Continuity Management booklet](https://ithandbook.ffiec.gov/it-booklets/business-continuity-management/) and, for EU financial entities, Articles 11 and 12 of DORA ([Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng)), which cover ICT business continuity and backup and recovery. Incident reporting under DORA runs on a separate clock ([Delegated Regulation (EU) 2025/301, Article 5](https://eur-lex.europa.eu/eli/reg_del/2025/301/oj/eng)): initial notification within four hours of classifying an incident as major and no later than 24 hours after becoming aware of it, an intermediate report within 72 hours of the initial notification, and a final report no later than one month after the intermediate report.
 
-The gap between stated and achieved RTO is not a failure of intent — it reflects a measurement problem. Most organisations track mean recovery time by incident category. The mean is a poor summary statistic for a right-skewed distribution: a small number of severe incidents with multi-day recoveries inflate the average far beyond the median experience, while simultaneously concealing the probability that any given incident will breach its target.
-
-Survival analysis resolves this directly. The Kaplan-Meier estimator produces a non-parametric estimate of the recovery time distribution that accounts for both completed recoveries and incidents still open at the observation date (right-censored observations). The resulting survival curve answers a question that a mean cannot: *given that an incident has not yet recovered, what is the probability it recovers within the next N hours?*
-
-This document presents that analysis across three incident categories — cyber, infrastructure, and third-party — using a synthetic dataset calibrated to published industry benchmarks from the Uptime Institute Annual Outage Analysis and ENISA Threat Landscape reports.
+Most programs summarise recovery by a mean per incident type. For right-skewed data the mean is a poor summary, and it says nothing about the probability that a given incident breaches its target. The Kaplan-Meier estimator gives a survival curve S(t), the probability an incident has not recovered by hour t, and handles incidents still open at the snapshot as censored observations.
 
 ::: {.callout-note icon="false"}
-## Kaplan-Meier Estimator
+## Kaplan-Meier estimator
 
-The Kaplan-Meier estimator is a non-parametric statistical method for measuring the time until a defined event occurs — in this case, full incident recovery. Unlike a simple average, it produces a survival curve: a step function that traces the probability that an incident remains unresolved at any given hour. Its critical advantage is the principled handling of censored observations — incidents still open at the analysis date. Rather than discarding them, Kaplan-Meier incorporates them by reducing the at-risk population at each event time, preserving the information they contain. This makes it uniquely suited to business continuity data, where snapshot-date reporting invariably leaves a subset of incidents unresolved.
+The Kaplan-Meier estimator is a non-parametric estimate of the time until an event, here full recovery. At each observed recovery time it reduces the curve by the share of at-risk incidents that recovered. An incident still open at the snapshot stays in the at-risk set until its last observation and then leaves it, so it contributes the information that recovery took at least that long. The estimate is unbiased when censoring is unrelated to how long recovery would have taken; if open incidents are disproportionately the slow ones, it can still be biased, which the study tests below.
 :::
 
-------------------------------------------------------------------------
-
-## Data and methodology
+## Data and methodology {#sec-data}
 
 ### Simulation design
 
-The dataset comprises `{python} len(df)` incidents spanning `{python} str(df["start_dt"].dt.date.min())` to `{python} str(df["start_dt"].dt.date.max())`, with a snapshot date of 30 June 2024 used to determine censoring status. Incident mix follows proportions consistent with the Verizon Data Breach Investigations Report: 40% cyber, 35% infrastructure, 25% third-party.
+The dataset comprises `{python} n_total` incidents starting between `{python} str(df["start_dt"].dt.date.min())` and `{python} str(df["start_dt"].dt.date.max())`, with a snapshot date of `{python} str(sim.SNAPSHOT_DATE.date())`. The incident mix (`{python} " / ".join(f"{pct(sim.TYPE_WEIGHTS[t])} {LABELS[t].lower()}" for t in TYPES)`) is an assumption; it is not taken from any incident survey.
 
-Each incident carries two independently modelled duration variables — outage duration and recovery time — linked by a Gaussian copula with rank correlation ρ = 0.65. This structure is deliberate: recovery time is positively correlated with outage severity, but not a deterministic function of it. Hot-standby configurations and pre-positioned response playbooks mean that some long outages resolve quickly; conversely, some brief outages trigger complex investigation and remediation chains.
+Each incident has an outage duration and a recovery time. Recovery is measured from incident start to full recovery, and the outage window is capped at the recovery time, so recovery is never shorter than the outage. A Gaussian copula links the two with latent correlation ρ = `{python} f"{sim.COPULA_RHO}"`. That is the correlation of the underlying normal variables, not a rank correlation; the realised Spearman correlation between outage and true recovery is `{python} " / ".join(f"{realised[t]:.2f}" for t in TYPES)` for cyber, infrastructure and third-party after the cap. The copula determines only `outage_hours`, which no analysis on this page uses, so it does not affect the KM, log-rank or RTO results.
 
 ```{python}
 #| label: tbl-simulation-params
-#| tbl-cap: "Simulation parameters and distributional assumptions by incident type"
+#| tbl-cap: "Simulation parameters, generated from the simulator's constants"
 
-params_data = {
-    "Incident type": ["Cyber", "Infrastructure", "Third-party"],
-    "Outage distribution": ["Lognormal(μ=2.2, σ=1.2)", "Weibull(k=1.4, λ=6.0)", "Gamma(α=2.5, β=5.0) + 2h"],
-    "Recovery distribution": ["Lognormal(μ=3.0, σ=1.5)", "Weibull(k=1.6, λ=9.0)", "Gamma(α=3.0, β=6.0) + 2h"],
-    "RTO target (h)": [24, 8, 24],
-    "Calibration source": [
-        "ENISA TL 2023 (median ~18h, p95 ~240h)",
-        "Uptime Institute 2023 (median MTTR ~4h)",
-        "Internal vendor SLA benchmarks",
-    ],
-}
-
-params_df = pd.DataFrame(params_data)
-
-(
-    GT(params_df)
-    .tab_style(
-        style=style.text(weight="bold"),
-        locations=loc.column_labels(),
-    )
-    .tab_options(table_font_size="13px")
-)
+show(sim.parameter_table())
 ```
+
+Severity is a latent business-impact score correlated with recovery (latent correlation `{python} f"{sim.SEVERITY_RHO}"`), cut into P1, P2 and P3 at shares of `{python} " / ".join(pct(v) for v in sim.SEVERITY_SHARES.values())`, identical for every type. The P1 shares by type therefore differ only through sampling noise (`{python} " / ".join(pct(sev_counts.loc[t, "P1"] / sev_counts.loc[t].sum()) for t in TYPES)` for cyber, infrastructure and third-party), and any severity effect on recovery in this study is one the simulator builds in.
+
+Third-party recovery is the sum of two modelled intervals: the time until the vendor notifies the firm (a minimum of `{python} f"{sim.TP_NOTIFICATION['minimum']:g}"` hours plus a Gamma draw) and the recovery that follows notification.
 
 ### Censoring treatment
 
-Right-censoring arises through two mechanisms. Administrative censoring — incidents still open at the 30 June 2024 snapshot date — accounts for the majority. A small number of incidents are window-censored because their projected recovery end-date extends beyond the observation period. In both cases, `recovery_hours` for censored observations is replaced with the maximum observable duration (time from incident start to snapshot date), and an `event` flag of 0 is passed to the Kaplan-Meier fitter.
+Each incident has a true recovery time T and a censoring time C. The study observes min(T, C) and records the event (recovery) only if T ≤ C. Two rules apply:
+
+1. **Snapshot truncation (always).** Follow-up cannot run past the snapshot date, so C is at most the time from incident start to the snapshot. Because start dates are uniform over `{python} f"{sim.OBS_HOURS / 24 / 365.25:.1f}"` years, this affects only incidents that start in the last days before the snapshot.
+2. **Loss to follow-up.** In the primary dataset, censoring is non-informative: C is exponentially distributed with a type-specific mean (`{python} ", ".join(f"{LABELS[t].lower()} {sim.LTFU_MEAN_HOURS[t]:g} hours" for t in TYPES)`), independent of T. In the informative scenario, an incident is open when the data are pulled with a probability that rises with its true duration and with P1 severity, and is then cut at a random 20% to 95% of its true duration.
+
+In total `{python} n_cens` of `{python} n_total` incidents are censored in the primary dataset (`{python} ", ".join(f"{LABELS[t].lower()} {int(est.loc[t, 'censored'])}" for t in TYPES)`). The `rto_met` flag is TRUE if recovery was observed within the RTO, FALSE if the observed time exceeds the RTO (recovered late or still open), and missing if the incident was censored before the RTO elapsed, because its outcome is unknown. Reported achievement rates therefore use the Kaplan-Meier estimate 1 − S(RTO).
 
 ```{python}
 #| label: tbl-dataset-summary
-#| tbl-cap: "Dataset summary by incident type"
+#| tbl-cap: "Dataset summary by incident type (Kaplan-Meier based)"
 
-summary = (
-    df.groupby("incident_type")
-    .agg(
-        n=("incident_id", "count"),
-        censored=("censored", "sum"),
-        median_recovery=("recovery_hours", lambda x: round(df.loc[x.index][~df.loc[x.index, "censored"]]["recovery_hours"].median(), 1)),
-        p95_recovery=("recovery_hours", lambda x: round(df.loc[x.index][~df.loc[x.index, "censored"]]["recovery_hours"].quantile(0.95), 1)),
-        rto_met_pct=("rto_met", lambda x: round(x.mean() * 100, 1)),
-    )
-    .reset_index()
-)
-
-summary["incident_type"] = summary["incident_type"].map(TYPE_LABELS)
-summary.columns = ["Incident type", "N", "Censored", "Median recovery (h)", "p95 recovery (h)", "RTO achievement (%)"]
-
-(
-    GT(summary)
-    .tab_style(
-        style=style.text(weight="bold"),
-        locations=loc.column_labels(),
-    )
-    .tab_options(table_font_size="13px")
-)
+rows = []
+for t in TYPES:
+    e = est.loc[t]
+    a, lo, hi = ACH[t]
+    rows.append({
+        "Incident type": LABELS[t], "N": int(e["n"]), "Censored": int(e["censored"]),
+        "KM median (h)": f"{e['km_median']:.1f}",
+        "KM p95 (h)": num(e["km_p95"], 1),
+        "RTO (h)": f"{RTO[t]:g}",
+        "P(recovered within RTO)": f"{pct(a, 1)} [{pct(lo, 1)}, {pct(hi, 1)}]",
+    })
+show(pd.DataFrame(rows))
 ```
 
-------------------------------------------------------------------------
+`{python} NOTE` KM p95 is "not reached" when the curve never falls to 0.05.
 
 ## Descriptive analysis
 
 ### Recovery time distributions
 
-The three incident categories produce markedly different recovery time profiles, which has direct implications for how RTO targets should be set and how headroom should be allocated in continuity plans.
+The kernel density below uses completed recoveries only and is labelled naive. It extends to the largest observed completed recovery time.
 
 ```{python}
 #| label: fig-recovery-distributions
-#| fig-cap: "Recovery time distributions by incident type (uncensored observations, log scale)"
+#| fig-cap: "Naive density of completed recovery times by incident type (log scale; censored incidents excluded)"
+#| fig-alt: "Overlaid density curves of completed recovery times for cyber, infrastructure and third-party incidents on a log time axis, with median and RTO markers."
 
 from scipy.stats import gaussian_kde
 
-uncensored = df[~df["censored"]].copy()
-
+unc = df[~df["censored"]]
+xmax = unc["recovery_hours"].max()
+x = np.logspace(np.log10(0.5), np.log10(xmax), 600)
 fig = go.Figure()
-
-x_range = np.logspace(np.log10(0.5), np.log10(250), 600)
-x_log   = np.log(x_range)
-
-# Per-type rgba fill colours — hex PALETTE converted to rgba with distinct opacities
-FILL_RGBA = {
-    "cyber":          "rgba(216, 90,  48,  0.20)",
-    "infrastructure": "rgba(55,  138, 221, 0.20)",
-    "third_party":    "rgba(29,  158, 117, 0.20)",
-}
-
-for itype, colour in PALETTE.items():
-    subset  = uncensored[uncensored["incident_type"] == itype]["recovery_hours"].values
-    kde     = gaussian_kde(np.log(subset), bw_method=0.45)
-    density = kde(x_log)
-
-    fig.add_trace(go.Scatter(
-        x=x_range,
-        y=density,
-        fill="tozeroy",
-        mode="lines",
-        name=TYPE_LABELS[itype],
-        line=dict(color=colour, width=2.5),   # full opacity line
-        fillcolor=FILL_RGBA[itype],            # independently controlled fill
-    ))
-
-    med = float(np.median(subset))
-    fig.add_vline(
-        x=med,
-        line_dash="dot",
-        line_color=colour,
-        line_width=1.5,
-        annotation_text=f"{TYPE_LABELS[itype]} median: {med:.0f}h",
-        annotation_position="top left",
-        annotation_font_size=10,
-        annotation_font_color=colour,
-    )
-
-for itype, rto in {"cyber": 24, "infrastructure": 8, "third_party": 24}.items():
-    fig.add_vline(
-        x=rto,
-        line_dash="dash",
-        line_color=PALETTE[itype],
-        line_width=1,
-        opacity=0.45,
-    )
-
-fig.update_layout(
-    xaxis_title="Recovery time (hours)",
-    yaxis_title="Density (log-scale kernel estimate)",
-    height=420,
-    margin=dict(l=60, r=30, t=60, b=60),
-    plot_bgcolor="white",
-    paper_bgcolor="white",
-    font_family="Source Sans Pro, sans-serif",
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-    hovermode="x unified",
-)
-fig.update_xaxes(
-    type="log",
-    range=[np.log10(0.5), np.log10(250)],
-    showgrid=True,
-    gridcolor="#eeeeee",
-    tickvals=[1, 2, 4, 8, 16, 24, 48, 72, 120, 168, 250],
-    ticktext=["1h", "2h", "4h", "8h", "16h", "24h", "48h", "72h", "5d", "1wk", "250h"],
-)
-fig.update_yaxes(showgrid=True, gridcolor="#eeeeee", showticklabels=False)
+for t, colour in PALETTE.items():
+    vals = unc.loc[unc["incident_type"] == t, "recovery_hours"].to_numpy()
+    dens = gaussian_kde(np.log(vals), bw_method=0.45)(np.log(x))
+    fig.add_trace(go.Scatter(x=x, y=dens, fill="tozeroy", mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5), fillcolor=f"rgba({RGBA[t]},0.20)"))
+    fig.add_vline(x=float(np.median(vals)), line_dash="dot", line_color=colour, line_width=1.5)
+    fig.add_vline(x=RTO[t], line_dash="dash", line_color=colour, line_width=1, opacity=0.45)
+base_layout(fig, hovermode="x unified")
+fig.update_xaxes(type="log", range=[np.log10(0.5), np.log10(xmax)], title="Recovery time (hours)",
+                 tickvals=[1, 2, 4, 8, 16, 24, 48, 72, 168, 500], ticktext=["1", "2", "4", "8", "16", "24", "48", "72", "168", "500"])
+fig.update_yaxes(title="Density (log-scale kernel estimate)", showticklabels=False)
 fig.show()
 ```
+
+`{python} NOTE` Dotted lines mark naive medians; dashed lines mark RTOs.
 
 ### Incident volume over time
 
 ```{python}
 #| label: fig-volume-over-time
-#| fig-cap: "Quarterly incident volume by type"
-#| fig-format: png
+#| fig-cap: "Quarterly incident volume by type (flat by design: start dates are drawn uniformly)"
+#| fig-alt: "Stacked bars of incidents per quarter by type; volumes fluctuate without trend."
 
-quarterly = (
-    df.groupby(["quarter", "incident_type"])
-    .size()
-    .reset_index(name="count")
-)
-quarterly["type_label"] = quarterly["incident_type"].map(TYPE_LABELS)
-
-fig = px.bar(
-    quarterly,
-    x="quarter",
-    y="count",
-    color="incident_type",
-    color_discrete_map=PALETTE,
-    labels={"count": "Incidents", "quarter": "Quarter", "incident_type": "Type"},
-    barmode="stack",
-)
-fig.update_layout(
-    height=380,
-    margin=dict(l=20, r=20, t=30, b=60),
-    plot_bgcolor="white",
-    paper_bgcolor="white",
-    font_family="Source Sans Pro, sans-serif",
-    legend=dict(title="", orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-    xaxis_tickangle=-45,
-)
-fig.update_xaxes(showgrid=False)
-fig.update_yaxes(showgrid=True, gridcolor="#eeeeee")
+q = df.assign(quarter=df["start_dt"].dt.to_period("Q").astype(str)).groupby(["quarter", "incident_type"]).size().reset_index(name="n")
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    s = q[q["incident_type"] == t]
+    fig.add_trace(go.Bar(x=s["quarter"], y=s["n"], name=LABELS[t], marker_color=colour))
+base_layout(fig, height=360, barmode="stack")
+fig.update_xaxes(tickangle=-45, showgrid=False)
+fig.update_yaxes(title="Incidents")
 fig.show()
 ```
 
-------------------------------------------------------------------------
+`{python} NOTE` The simulator has no time trend, so this chart is a check on the generator, not a finding.
 
-## Survival analysis
+## Survival analysis {#sec-survival}
 
 ### Kaplan-Meier recovery curves
 
-The Kaplan-Meier estimator treats recovery as a time-to-event process: the event of interest is full recovery, and each incident contributes to the at-risk set until it either recovers (event observed) or is censored. The resulting survival function S(t) gives the probability that an incident has *not yet recovered* by time t — equivalently, 1 − S(t) is the cumulative recovery probability.
-
-Censored observations are indicated by tick marks on each curve. Their presence is not a data quality issue — they are correctly handled by reducing the at-risk set at each event time, which is the mechanism that gives KM its advantage over a simple empirical CDF for incomplete data.
+S(t) is the probability an incident has not recovered by hour t. The time axis is logarithmic so the full curve, including the tail, is visible. Tick marks show censored incidents at their observed times.
 
 ```{python}
 #| label: fig-km-curves
-#| fig-cap: "Kaplan-Meier survival curves by incident type with 95% confidence intervals"
+#| fig-cap: "Kaplan-Meier survival curves by incident type with 95% confidence bands (log time axis)"
+#| fig-alt: "Three step curves falling from 1 to 0 over time on a log axis, with shaded confidence bands, RTO lines and censoring ticks."
 
 fig = go.Figure()
-
-for itype, colour in PALETTE.items():
-    subset = df[df["incident_type"] == itype].copy()
-
-    kmf = KaplanMeierFitter()
-    kmf.fit(
-        subset["recovery_hours"],
-        event_observed=subset["event"],
-        label=TYPE_LABELS[itype],
-    )
-
-    t   = kmf.survival_function_.index
-    sf  = kmf.survival_function_.iloc[:, 0]
-    ci  = kmf.confidence_interval_survival_function_
-
-    # Confidence band
-    fig.add_trace(go.Scatter(
-        x=list(t) + list(t[::-1]),
-        y=list(ci.iloc[:, 1]) + list(ci.iloc[:, 0][::-1]),
-        fill="toself",
-        fillcolor=colour,
-        opacity=0.12,
-        line=dict(width=0),
-        showlegend=False,
-        hoverinfo="skip",
-    ))
-
-    # KM step function
-    fig.add_trace(go.Scatter(
-        x=t, y=sf,
-        mode="lines",
-        name=TYPE_LABELS[itype],
-        line=dict(color=colour, width=2.5, shape="hv"),
-    ))
-
-    # Censored tick marks
-    cens_times = subset.loc[subset["censored"], "recovery_hours"]
-    cens_sf    = [float(kmf.survival_function_at_times([ct]).iloc[0]) for ct in cens_times]
-    fig.add_trace(go.Scatter(
-        x=cens_times, y=cens_sf,
-        mode="markers",
-        marker=dict(symbol="line-ns", size=8, color=colour,
-                    line=dict(color=colour, width=1.5)),
-        showlegend=False,
-        hovertemplate="Censored at %{x:.1f}h<extra></extra>",
-    ))
-
-# RTO reference lines
-for itype, rto in {"cyber": 24, "infrastructure": 8, "third_party": 24}.items():
-    fig.add_vline(
-        x=rto,
-        line_dash="dash",
-        line_color=PALETTE[itype],
-        line_width=1.2,
-        opacity=0.6,
-    )
-
+for t, colour in PALETTE.items():
+    k = kmf[t]
+    sub = df[df["incident_type"] == t]
+    sf = k.survival_function_.iloc[:, 0]
+    ci = k.confidence_interval_
+    tt = sf.index.to_numpy()
+    tt = np.where(tt <= 0, 0.01, tt)
+    fig.add_trace(go.Scatter(x=list(tt) + list(tt[::-1]), y=list(ci.iloc[:, 1]) + list(ci.iloc[:, 0][::-1]),
+                             fill="toself", fillcolor=f"rgba({RGBA[t]},0.14)", line=dict(width=0),
+                             showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=tt, y=sf, mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5, shape="hv")))
+    ct = sub.loc[sub["censored"], "recovery_hours"].to_numpy()
+    fig.add_trace(go.Scatter(x=ct, y=[ba.km_surv_at(k, c)[0] for c in ct], mode="markers",
+                             marker=dict(symbol="line-ns", size=9, color=colour, line=dict(color=colour, width=1.5)),
+                             showlegend=False, hovertemplate="Censored at %{x:.1f} h<extra></extra>"))
+    fig.add_vline(x=RTO[t], line_dash="dash", line_color=colour, line_width=1.2, opacity=0.6)
 fig.add_hline(y=0.5, line_dash="dot", line_color="#999999", line_width=1,
-              annotation_text="Median survival", annotation_font_size=10,
-              annotation_font_color="#999999")
-
-fig.update_layout(
-    xaxis_title="Time to recovery (hours)",
-    yaxis_title="Probability not yet recovered  S(t)",
-    height=480,
-    margin=dict(l=20, r=20, t=30, b=50),
-    plot_bgcolor="white",
-    paper_bgcolor="white",
-    font_family="Source Sans Pro, sans-serif",
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-    yaxis=dict(tickformat=".0%", range=[0, 1.05]),
-    xaxis=dict(range=[0, 200]),
-)
-fig.update_xaxes(showgrid=True, gridcolor="#eeeeee")
-fig.update_yaxes(showgrid=True, gridcolor="#eeeeee")
+              annotation_text="Median", annotation_font_size=10, annotation_font_color="#999999")
+base_layout(fig, height=480, yaxis=dict(tickformat=".0%", range=[0, 1.05]))
+fig.update_xaxes(type="log", title="Time to recovery (hours)",
+                 tickvals=[1, 2, 4, 8, 16, 24, 48, 72, 168, 500], ticktext=["1", "2", "4", "8", "16", "24", "48", "72", "168", "500"])
+fig.update_yaxes(title="Probability not yet recovered, S(t)")
 fig.show()
 ```
 
-### Log-rank test: are the curves statistically different?
+`{python} NOTE` Dashed vertical lines mark each type's RTO.
+
+### Log-rank test and effect sizes
 
 ```{python}
 #| label: tbl-logrank
-#| tbl-cap: "Multivariate log-rank test — null hypothesis: all survival curves are equal"
+#| tbl-cap: "Multivariate log-rank test (null hypothesis: all survival curves are equal)"
 
-results = multivariate_logrank_test(
-    df["recovery_hours"],
-    df["incident_type"],
-    event_col=df["event"],
-)
+def fmt_p(p):
+    if p < 1e-6:
+        return "< 1e-6"
+    return f"{p:.1e}" if p < 1e-3 else f"{p:.4f}"
 
-lr_df = pd.DataFrame({
-    "Test statistic": [round(results.test_statistic, 3)],
-    "Degrees of freedom": [2],
-    "p-value": [round(results.p_value, 6)],
-    "Interpretation": ["Reject H₀ — curves are statistically distinct" if results.p_value < 0.05
-                       else "Fail to reject H₀"],
-})
-
-(
-    GT(lr_df)
-    .tab_style(style=style.text(weight="bold"), locations=loc.column_labels())
-    .tab_options(table_font_size="13px")
-)
+show(pd.DataFrame({
+    "Test statistic": [f"{lr.test_statistic:.3f}"],
+    "Degrees of freedom": [lr.degrees_of_freedom],
+    "p-value": [fmt_p(lr.p_value)],
+    "Interpretation": ["Reject H₀: curves differ" if lr.p_value < 0.05 else "Fail to reject H₀"],
+}))
 ```
 
-::: {.callout-note icon="false"}
-## Why survival analysis is appropriate for this project
+The three types were simulated from different distribution families, so rejecting equality is guaranteed given enough data; the test checks the simulator, not the world. The informative output is the size of the differences.
 
-Survival analysis is purpose-built for time-to-event data where not all outcomes are observed by the analysis date — precisely the structure of incident response records. Conventional approaches such as arithmetic means and achievement-rate percentages treat every open incident as missing data, discarding the information it contains. Survival analysis instead treats open incidents as right-censored observations: we know recovery took *at least* this long, even if we do not yet know how much longer. The Kaplan-Meier estimator incorporates that partial information by adjusting the at-risk population at each event time, producing an unbiased survival curve from incomplete data. For RTO analysis specifically, this matters because the incidents most likely to remain open at reporting date are disproportionately the severe ones — precisely the events that drive tail risk.
-:::
+```{python}
+#| label: tbl-pairwise
+#| tbl-cap: "Pairwise log-rank tests (Holm-adjusted) and difference in Kaplan-Meier medians"
+
+rows = []
+for _, r in pw.iterrows():
+    d = est.loc[r["a"], "km_median"] - est.loc[r["b"], "km_median"]
+    rows.append({"Comparison": f"{LABELS[r['a']]} vs {LABELS[r['b']]}",
+                 "Statistic": f"{r['test_statistic']:.1f}", "p (Holm)": fmt_p(r["p_holm"]),
+                 "Difference in KM median (h)": f"{d:+.1f}"})
+show(pd.DataFrame(rows))
+```
 
 ### Median recovery time with confidence intervals
-
-The Kaplan-Meier median — the time at which S(t) crosses 0.5 — is a more robust summary statistic than the arithmetic mean for right-skewed recovery distributions. Unlike the mean, it is not distorted by the long-duration tail events that dominate cyber incidents.
 
 ```{python}
 #| label: tbl-km-medians
 #| tbl-cap: "Kaplan-Meier median recovery time with 95% confidence intervals"
 
-def km_median_ci(kmf) -> tuple[float, float]:
-    """
-    Extract 95% CI for the KM median by finding where the upper and lower
-    confidence interval bands of the survival function cross S(t) = 0.5.
-    Returns (lower, upper) in the same time units as the fitted data.
-    Falls back to NaN if a band does not cross 0.5 (e.g. heavy censoring).
-    """
-    ci   = kmf.confidence_interval_survival_function_
-    t    = ci.index
-    low  = ci.iloc[:, 0]   # lower CI band (KM_estimate_lower_0.95)
-    high = ci.iloc[:, 1]   # upper CI band (KM_estimate_upper_0.95)
-
-    def first_crossing(band, threshold=0.5):
-        crossing = band[band <= threshold]
-        return float(crossing.index[0]) if len(crossing) > 0 else float("nan")
-
-    return first_crossing(high), first_crossing(low)
-
+def verdict(e, rto):
+    if e["km_median_hi"] < rto:
+        return "Within target"
+    if e["km_median_lo"] > rto:
+        return "Exceeds target"
+    return "Indeterminate"
 
 rows = []
-for itype in ["cyber", "infrastructure", "third_party"]:
-    subset = df[df["incident_type"] == itype]
-    kmf    = KaplanMeierFitter()
-    kmf.fit(subset["recovery_hours"], event_observed=subset["event"])
-    med        = kmf.median_survival_time_
-    ci_lo, ci_hi = km_median_ci(kmf)
-    rows.append({
-        "Incident type":   TYPE_LABELS[itype],
-        "KM median (h)":   round(med, 1),
-        "95% CI lower":    round(ci_lo, 1),
-        "95% CI upper":    round(ci_hi, 1),
-        "RTO target (h)":  {"cyber": 24, "infrastructure": 8, "third_party": 24}[itype],
-    })
-
-km_medians = pd.DataFrame(rows)
-km_medians["Median vs RTO"] = km_medians.apply(
-    lambda r: "Within target" if r["KM median (h)"] <= r["RTO target (h)"] else "Exceeds target",
-    axis=1,
-)
-
-(
-    GT(km_medians)
-    .tab_style(style=style.text(weight="bold"), locations=loc.column_labels())
-    .tab_options(table_font_size="13px")
-)
+for t in TYPES:
+    e = est.loc[t]
+    rows.append({"Incident type": LABELS[t], "KM median (h)": f"{e['km_median']:.1f}",
+                 "95% CI lower": f"{e['km_median_lo']:.1f}", "95% CI upper": f"{e['km_median_hi']:.1f}",
+                 "RTO (h)": f"{RTO[t]:g}", "Median vs RTO": verdict(e, RTO[t])})
+show(pd.DataFrame(rows))
 ```
 
-------------------------------------------------------------------------
+"Within target" means the whole confidence interval is below the RTO and "Exceeds target" that it is entirely above; "Indeterminate" means the interval contains the RTO. `{python} NOTE`
 
-## RTO achievement analysis
+### Hazard of recovery {#sec-hazard}
 
-### Achievement rates and exceedance magnitude
+If cyber recovery had a regime change, such as a "severe path" taking over after some hour, the recovery hazard would jump at that hour. The Nelson-Aalen smoothed hazard below, with the true hazard of the simulator's lognormal overlaid, shows no such break.
 
-Knowing that 50% of incidents breach their RTO is one data point. Knowing by *how much* they breach it is the operationally important question — it determines whether the shortfall is a matter of tightening playbooks or fundamentally revisiting the target.
+```{python}
+#| label: fig-hazard
+#| fig-cap: "Smoothed recovery hazard for cyber incidents: estimate and true hazard"
+#| fig-alt: "A smoothed hazard curve for cyber incidents declining gradually with time, with the true lognormal hazard drawn over it."
+
+cy = df[df["incident_type"] == "cyber"]
+naf = NelsonAalenFitter().fit(cy["recovery_hours"], cy["event"])
+sh = naf.smoothed_hazard_(bandwidth=10.0)
+sh = sh[(sh.index > 4) & (sh.index < 150)]
+grid = np.linspace(4, 150, 300)
+mu, sg = sim.CYBER_RECOVERY["mu"], sim.CYBER_RECOVERY["sigma"]
+true_h = stats.lognorm.pdf(grid, s=sg, scale=np.exp(mu)) / stats.lognorm.sf(grid, s=sg, scale=np.exp(mu))
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=sh.index, y=sh.iloc[:, 0], mode="lines", name="Smoothed Nelson-Aalen (bandwidth 10 h)",
+                         line=dict(color=PALETTE["cyber"], width=2.5)))
+fig.add_trace(go.Scatter(x=grid, y=true_h, mode="lines", name="True hazard",
+                         line=dict(color="#555555", width=1.8, dash="dash")))
+base_layout(fig, height=400)
+fig.update_xaxes(title="Hours since incident start")
+fig.update_yaxes(title="Recovery hazard (per hour)")
+fig.show()
+```
+
+`{python} NOTE` The simulator's cyber recovery is a single lognormal, so its hazard declines smoothly. A regime change at any particular hour, and a tiered-response trigger based on one, is therefore not supported by this data, and none is recommended.
+
+## Does survival analysis change the answer? {#sec-ground-truth}
+
+Because the true recovery time of every incident is known, two approaches can be compared with it: the naive one (drop open incidents and summarise the rest, including the mean) and Kaplan-Meier. Each table shows the truth, the naive estimate and the KM estimate with its 95% confidence interval, first with non-informative censoring (the primary dataset) and then with informative censoring, where longer and P1 incidents are more likely to be open at the snapshot.
+
+```{python}
+#| label: tbl-ground-truth
+#| tbl-cap: "Estimators against ground truth, non-informative censoring (primary dataset)"
+
+def truth_table(e):
+    rows = []
+    for t in TYPES:
+        r = e.loc[t]
+        rows.append({
+            "Type": LABELS[t],
+            "Median: true": f"{r['true_median']:.1f}", "Median: naive": f"{r['naive_median']:.1f}",
+            "Median: KM [CI]": with_ci(r, "km_median", "km_median_lo", "km_median_hi"),
+            "p95: true": f"{r['true_p95']:.0f}", "p95: naive": f"{r['naive_p95']:.0f}",
+            "p95: KM [CI]": ("not reached" if pd.isna(r["km_p95"]) else with_ci(r, "km_p95", "km_p95_lo", "km_p95_hi", 0)),
+            "P(>RTO): true": pct(r["true_p_exceed_rto"], 1), "P(>RTO): naive": pct(r["naive_p_exceed_rto"], 1),
+            "P(>RTO): KM [CI]": with_ci(r, "km_p_exceed_rto", "km_p_exceed_rto_lo", "km_p_exceed_rto_hi", 1, 100, "%"),
+            "P(>168h): true": pct(r["true_p_exceed_168"], 1), "P(>168h): naive": pct(r["naive_p_exceed_168"], 1),
+            "P(>168h): KM [CI]": with_ci(r, "km_p_exceed_168", "km_p_exceed_168_lo", "km_p_exceed_168_hi", 1, 100, "%"),
+            "Mean: true": f"{r['true_mean']:.1f}", "Mean: naive": f"{r['naive_mean']:.1f}",
+        })
+    return pd.DataFrame(rows)
+
+show(truth_table(est))
+```
+
+```{python}
+#| label: tbl-ground-truth-informative
+#| tbl-cap: "Estimators against ground truth, informative censoring (open incidents skew long and severe)"
+
+show(truth_table(est_inf))
+```
+
+`{python} NOTE` Times are in hours. Informative scenario: `{python} int(est_inf["censored"].sum())` censored. "Naive" uses completed recoveries only.
+
+With non-informative censoring the naive median for cyber is `{python} pct(abs(est.loc['cyber', 'naive_median'] / est.loc['cyber', 'true_median'] - 1), 1)` from the truth and KM is `{python} pct(abs(est.loc['cyber', 'km_median'] / est.loc['cyber', 'true_median'] - 1), 1)` from it: at this censoring rate the choice of estimator barely matters for medians. It matters for the tail and the mean. The naive cyber mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)` against a true `{python} hrs(est.loc['cyber', 'true_mean'], 1)`, because the mean is dominated by the longest incidents.
+
+With informative censoring, the naive cyber median is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1), 1)` below the truth (seeds: `{python} seed_band('inf_cyber_naive_median_bias', 1, 100, '%')`), while the KM median is `{python} pct(abs(est_inf.loc['cyber', 'km_median'] / est_inf.loc['cyber', 'true_median'] - 1), 1)` off (seeds: `{python} seed_band('inf_cyber_km_median_bias', 1, 100, '%')`). KM is better but not unbiased: censoring that depends on duration violates its assumption, and the KM cyber p95 of `{python} hrs(est_inf.loc['cyber', 'km_p95'])` overshoots the true `{python} hrs(est_inf.loc['cyber', 'true_p95'])`. KM clearly beats the naive estimator only where open incidents are the slow ones.
+
+### Severity and type effects (Cox model)
+
+```{python}
+#| label: tbl-cox
+#| tbl-cap: "Cox proportional hazards model: hazard ratios for recovery (hazard ratio above 1 means faster recovery)"
+
+s = cph.summary
+names = {"infrastructure": "Infrastructure (vs cyber)", "third_party": "Third-party (vs cyber)",
+         "sev_P1": "P1 (vs P3)", "sev_P2": "P2 (vs P3)"}
+rows = [{"Covariate": names[i], "Hazard ratio": f"{r['exp(coef)']:.2f}",
+         "95% CI": f"{r['exp(coef) lower 95%']:.2f} to {r['exp(coef) upper 95%']:.2f}",
+         "p": fmt_p(r["p"]),
+         "PH test p": fmt_p(ph_test.loc[i, "p"])} for i, r in s.iterrows()]
+show(pd.DataFrame(rows))
+```
+
+`{python} NOTE` Severity effects exist because the simulator correlates the impact score with recovery. The proportional-hazards test (last column) rejects proportionality for `{python} int((ph_test["p"] < 0.05).sum())` of `{python} len(ph_test)` covariates, as expected when lognormal, Weibull and gamma recoveries are compared in one Cox model; read the hazard ratios as averages over time, not constants.
+
+## RTO achievement analysis {#sec-rto}
+
+### Achievement by type
+
+The probability of recovering within the RTO is 1 − S(RTO) from the Kaplan-Meier curve, with a 95% confidence interval from the KM confidence band (see the dataset summary above). Incidents censored before the RTO elapsed are neither counted as met nor as breached; they remain in the at-risk set.
+
+### Exceedance beyond the RTO
 
 ```{python}
 #| label: fig-rto-exceedance
-#| fig-cap: "RTO exceedance hours among breaching incidents (median line shown)"
-#| fig-format: png
+#| fig-cap: "Conditional exceedance: probability an incident still open at its RTO is open x hours later (Kaplan-Meier)"
+#| fig-alt: "Three declining curves showing, for incidents already past their RTO, the chance they remain unrecovered after additional hours."
 
-breaches = df[(~df["rto_met"]) & (~df["censored"])].copy()
-
-fig = make_subplots(rows=1, cols=3,
-                    subplot_titles=[TYPE_LABELS[t] for t in PALETTE],
-                    shared_yaxes=False)
-
-for col_idx, (itype, colour) in enumerate(PALETTE.items(), start=1):
-    subset = breaches[breaches["incident_type"] == itype]["rto_excess_h"]
-    med    = subset.median()
-
-    fig.add_trace(
-        go.Histogram(x=subset, marker_color=colour, opacity=0.75,
-                     nbinsx=30, name=TYPE_LABELS[itype], showlegend=False),
-        row=1, col=col_idx,
-    )
-    fig.add_vline(x=med, line_dash="dash", line_color=colour, line_width=2,
-                  row=1, col=col_idx,
-                  annotation_text=f"Median +{med:.0f}h",
-                  annotation_font_size=10,
-                  annotation_font_color=colour)
-
-fig.update_layout(
-    height=380,
-    margin=dict(l=20, r=20, t=50, b=50),
-    plot_bgcolor="white",
-    paper_bgcolor="white",
-    font_family="Source Sans Pro, sans-serif",
-)
-fig.update_xaxes(showgrid=True, gridcolor="#eeeeee", title_text="Hours beyond RTO")
-fig.update_yaxes(showgrid=True, gridcolor="#eeeeee", title_text="Incidents")
+fig = go.Figure()
+xs = np.linspace(0, 120, 241)
+for t, colour in PALETTE.items():
+    s_rto = ba.km_surv_at(kmf[t], RTO[t])[0]
+    y = [ba.km_surv_at(kmf[t], RTO[t] + x)[0] / s_rto for x in xs]
+    fig.add_trace(go.Scatter(x=xs, y=y, mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5, shape="hv")))
+base_layout(fig, height=400, yaxis=dict(tickformat=".0%", range=[0, 1.02]))
+fig.update_xaxes(title="Hours beyond the RTO (x)")
+fig.update_yaxes(title="P(open at RTO + x | open at RTO)")
 fig.show()
 ```
 
-### RTO achievement by severity
+`{python} NOTE` For incidents already past their RTO, the wait ahead differs sharply by type. For cyber, an incident open at its RTO is still open `{python} f"{EXCEED_H:g}"` hours later with probability `{python} pct(ba.km_surv_at(kmf['cyber'], RTO['cyber'] + EXCEED_H)[0] / ba.km_surv_at(kmf['cyber'], RTO['cyber'])[0])`, against `{python} pct(ba.km_surv_at(kmf['infrastructure'], RTO['infrastructure'] + EXCEED_H)[0] / ba.km_surv_at(kmf['infrastructure'], RTO['infrastructure'])[0])` for infrastructure.
+
+### Achievement by severity
 
 ```{python}
 #| label: fig-rto-by-severity
-#| fig-cap: "RTO achievement rate by incident type and severity"
-#| fig-format: png
+#| fig-cap: "Kaplan-Meier RTO achievement by incident type and severity, with 95% confidence intervals"
+#| fig-alt: "Grouped bars of the probability of recovery within the RTO for P1, P2 and P3 by type, with error bars and a dotted line at the 80 percent policy target."
 
-sev_rto = (
-    df.groupby(["incident_type", "severity"])["rto_met"]
-    .mean()
-    .mul(100)
-    .round(1)
-    .reset_index()
-)
-sev_rto["type_label"] = sev_rto["incident_type"].map(TYPE_LABELS)
-
-fig = px.bar(
-    sev_rto,
-    x="severity",
-    y="rto_met",
-    color="incident_type",
-    barmode="group",
-    color_discrete_map=PALETTE,
-    labels={"rto_met": "RTO achievement (%)", "severity": "Severity", "incident_type": "Type"},
-    category_orders={"severity": ["P1", "P2", "P3"]},
-)
-
-fig.add_hline(y=80, line_dash="dot", line_color="#888888", line_width=1.2,
-              annotation_text="80% target threshold",
+sev = ba.km_by_type_severity(df)
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    s = sev[sev["type"] == t]
+    fig.add_trace(go.Bar(x=s["severity"], y=s["achievement"] * 100, name=LABELS[t], marker_color=colour,
+                         error_y=dict(type="data", symmetric=False,
+                                      array=(s["hi"] - s["achievement"]) * 100,
+                                      arrayminus=(s["achievement"] - s["lo"]) * 100)))
+fig.add_hline(y=TARGET_ACHIEVEMENT * 100, line_dash="dot", line_color="#888888", line_width=1.2,
+              annotation_text=f"{TARGET_ACHIEVEMENT:.0%} policy target (assumption, used to derive RTOs below)",
               annotation_font_size=10, annotation_font_color="#888888")
-
-fig.update_layout(
-    height=400,
-    margin=dict(l=20, r=20, t=30, b=50),
-    plot_bgcolor="white",
-    paper_bgcolor="white",
-    font_family="Source Sans Pro, sans-serif",
-    legend=dict(title="", orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-    yaxis=dict(range=[0, 105], ticksuffix="%"),
-)
-fig.update_xaxes(showgrid=False)
-fig.update_yaxes(showgrid=True, gridcolor="#eeeeee")
+base_layout(fig, height=420, barmode="group", yaxis=dict(range=[0, 105], ticksuffix="%"))
+fig.update_xaxes(showgrid=False, categoryorder="array", categoryarray=["P1", "P2", "P3"])
+fig.update_yaxes(title="P(recovered within RTO)")
 fig.show()
 ```
 
-------------------------------------------------------------------------
+`{python} NOTE` Severity strata are small (smallest stratum: `{python} int(sev["n"].min())` incidents); the intervals are wide. The dotted line (`{python} pct(TARGET_ACHIEVEMENT)`) is an assumed policy target, not a regulatory number.
 
-## Insights & Conclusion
+### Infrastructure: the breach rate follows from the parameters {#sec-infrastructure}
 
-### What the data is actually telling us
+Infrastructure recovery is Weibull(k = `{python} f"{infra_k}"`, θ = `{python} f"{infra_scale}"`) with an RTO of `{python} f"{RTO['infrastructure']:g}"` hours. Analytically the probability of recovery within the RTO is `{python} f"{infra_analytic_8:.3f}"` and the median is `{python} hrs(infra_analytic_median, 1)`. The Kaplan-Meier estimate is `{python} f"{ACH['infrastructure'][0]:.3f}"` (95% CI `{python} f"{ACH['infrastructure'][1]:.3f}"` to `{python} f"{ACH['infrastructure'][2]:.3f}"`). Roughly half of incidents breach because the chosen scale places the median just below the RTO; the simulator contains no vendor-dispatch or physical-intervention mechanism that could explain it.
 
-The three survival curves in this analysis look deceptively simple. What they encode is a fundamentally different story about business continuity risk than the one most fintech firms tell their boards. The standard reporting format — mean recovery time by incident category, measured against a stated RTO — flattens three distinct risk profiles into a single number and then grades each against a target that was, in many cases, set without reference to the underlying distribution. The Kaplan-Meier estimator forces that distribution into view. What follows is what that view reveals.
+A target should be derived from the distribution rather than chosen by hand. The time by which `{python} pct(TARGET_ACHIEVEMENT)` of incidents have recovered is the hour at which S(t) first reaches `{python} f"{1 - TARGET_ACHIEVEMENT:.2f}"`:
 
-### Infrastructure: the target is the problem
+```{python}
+#| label: tbl-derived-rto
+#| tbl-cap: "Derived RTO: hour by which the target share of incidents has recovered (Kaplan-Meier)"
 
-Of the three incident categories, infrastructure is the most analytically tractable. The Weibull distribution with a shape parameter greater than one produces a well-behaved, relatively concentrated recovery time distribution with a tight p95. There are no 180-hour outliers. The median is the lowest of any category. And yet infrastructure achieves its stated 8-hour RTO only around half the time — a performance rate that, if reported to a board risk committee, would prompt an urgent remediation conversation.
+rows = []
+for t in TYPES:
+    d, lo, hi = derived[t]
+    rows.append({"Incident type": LABELS[t], "Current RTO (h)": f"{RTO[t]:g}",
+                 "Derived RTO (h)": num(d, 1), "95% CI": ci_str(lo, hi, 1)})
+show(pd.DataFrame(rows))
+```
 
-That conversation would be misdirected. The failure is not in operational response; it is in target calibration. An 8-hour RTO for infrastructure incidents implies that the firm expects to contain, diagnose, and resolve hardware or network failures — including third-tier escalations to vendors, physical replacement of failed components, and restoration of dependent services — within a single business shift. The survival curve shows that this is achievable for the majority of incidents only when they are minor. Any incident that requires physical intervention, vendor dispatch, or multi-system coordination will breach the target regardless of how well the response team performs.
+`{python} NOTE` For infrastructure the derived RTO for `{python} pct(TARGET_ACHIEVEMENT)` achievement is `{python} hrs(derived['infrastructure'][0], 1)` (95% CI `{python} ci_str(derived['infrastructure'][1], derived['infrastructure'][2], 1, ' hours')`). A `{python} f"{ALT_RTO_H:g}"`-hour RTO would still be breached with probability `{python} pct(1 - infra_km_12[0], 1)` by Kaplan-Meier (analytic `{python} pct(1 - infra_analytic_12, 1)`), which is why that RTO does not meet the `{python} pct(TARGET_ACHIEVEMENT)` target. No P1 exception window is derived here: the severity strata are too small to support one.
 
-The corrective action is straightforward: recalibrate the infrastructure RTO to 12 hours for standard incidents, with a documented exception framework for P1 events that acknowledges a realistic 18–24 hour window. This is not a relaxation of standards — it is the replacement of an aspirational number with a defensible one. Boards and regulators respond better to credible commitments that are consistently met than to aggressive targets that are routinely missed.
+### Cyber: the tail is the risk
 
-### Information security incidents: the tail is the risk
+The cyber KM 95th percentile is `{python} hrs(est.loc['cyber', 'km_p95'])` (95% CI `{python} ci_str(est.loc['cyber', 'km_p95_lo'], est.loc['cyber', 'km_p95_hi'], 0, ' hours')`) against an analytic `{python} hrs(cyber_p95_analytic)` for the generating lognormal. The naive p95 from completed incidents is `{python} hrs(est.loc['cyber', 'naive_p95'])`. Across seeds the naive p95 is `{python} seed_band('cyber_naive_p95', 0, 1, ' hours')` while the true sample p95 is `{python} seed_band('cyber_true_p95', 0, 1, ' hours')`, so a single seed is a weak basis for a tail figure.
 
-The information security survival curve contains the most important single data point in this analysis: a p95 recovery time of approximately 180 hours. That number deserves a moment of direct interpretation. It means that for one in twenty incidents, the firm will still be in active recovery mode after a full calendar week. For a fintech firm with real-time payment or other similar obligations, regulatory notification windows of 72 hours under DORA, and customer SLAs measured in minutes, a 180-hour recovery tail is not a theoretical concern — it is the scenario that stress tests should be built around.
+The probability that a cyber incident remains open after a week is `{python} pct(est.loc['cyber', 'km_p_exceed_168'], 1)` by KM (95% CI `{python} pct(est.loc['cyber', 'km_p_exceed_168_lo'], 1)` to `{python} pct(est.loc['cyber', 'km_p_exceed_168_hi'], 1)`; analytic `{python} pct(cyber_s168_analytic, 1)`; seeds `{python} seed_band('cyber_s168_km', 1, 100, '%')`). The naive cyber mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)` (seeds `{python} seed_band('cyber_naive_mean', 0, 1, ' hours')`) against a KM median of `{python} hrs(est.loc['cyber', 'km_median'], 1)`; the mean sits well above the median because a few very long incidents pull it up.
 
-Mean-based reporting conceals this exposure entirely. A mean recovery time of 50 hours, reported alongside a 24-hour RTO and a 46% achievement rate, tells the board that information security incidents are a chronic but manageable under-performance story. The survival curve tells a different story: most information security incidents resolve within 48 hours, but a meaningful minority enter a prolonged recovery regime that the standard playbook was not designed to handle. The step change in the Kaplan-Meier curve around the 48-hour mark is the operational signal — it marks the boundary between incidents that follow the standard escalation path and those that require a fundamentally different response posture.
+### Third-party: is separating notification from recovery worth it? {#sec-third-party}
 
-The practical implication is the creation of a tiered information security response framework with an explicit 48-hour trigger. Below that threshold, the standard incident response playbook applies. Beyond it, a separate severe event protocol should activate — one that includes executive-level war room governance, pre-approved vendor engagement authorities, regulatory notification preparation, and a dedicated communications track for affected counterparties. The 48-hour trigger is not arbitrary; it is where the data says the population of at-risk incidents becomes structurally different.
+Third-party incidents are the least variable of the three in this simulation: the coefficient of variation of true recovery time is `{python} " / ".join(f"{cv[t]:.2f}" for t in TYPES)` for cyber, infrastructure and third-party. What sets them apart is a notification delay before any recovery work starts, and the question is how much of the RTO breach that delay explains.
 
-### Third-party risk: governance is the only lever
+```{python}
+#| label: tbl-notification
+#| tbl-cap: "Third-party RTO breach probability under notification what-ifs (Kaplan-Meier)"
 
-Third-party incidents present the most nuanced picture of the three categories. The RTO achievement rate, at 64%, sits between cyber and infrastructure. The median recovery time of approximately 20 hours is manageable. But the analysis contains a detail that aggregate achievement rates obscure: a meaningful portion of third-party recovery time is constitutionally irreducible through internal effort. The 2-hour notification floor built into the simulation is a modelling choice, but it reflects a real structural feature of third-party incidents — before a firm can begin its own recovery actions, it must first learn that an incident has occurred, confirm its scope, and receive a minimum level of technical information from the vendor. None of that time is within the firm's control.
+show(pd.DataFrame({
+    "Scenario": ["As simulated", f"Notification capped at {NOTIFICATION_CAP_H * 60:.0f} minutes",
+                 "Notification removed (post-notification recovery only)"],
+    "P(recovery exceeds RTO)": [pct(tp_breach_actual, 1), pct(tp_breach_cap, 1), pct(tp_breach_post, 1)],
+}))
+```
 
-This has a direct implication for how third-party RTO targets should be structured and enforced. A single recovery time target measured from incident start conflates two entirely different time intervals: the vendor's obligation to notify and characterise the incident, and the firm's obligation to recover from it once notified. Separating these in contractual SLA terms — with a maximum notification window of, say, 90 minutes, and a separate recovery window measured from notification — creates two enforceable obligations rather than one unenforceable aggregate. Financial penalties tied to the notification window specifically create an incentive structure that standard SLAs do not.
+`{python} NOTE` Median notification time is `{python} hrs(tp_notif_median, 1)`, and `{python} pct(tp_notif_p_over_cap)` of notified incidents took longer than `{python} f"{NOTIFICATION_CAP_H:g}"` hours. Capping notification at `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes would move the breach probability from `{python} pct(tp_breach_actual, 1)` to `{python} pct(tp_breach_cap, 1)`; removing notification altogether would bring it to `{python} pct(tp_breach_post, 1)`. In this simulation, then, notification explains `{python} f"{(tp_breach_actual - tp_breach_post) * 100:.1f}"` percentage points of the breach probability, and the rest comes from the post-notification recovery the firm controls. The what-if shifts observed times by the removed notification time and assumes nothing else changes. The simulator's minimum notification time is `{python} f"{sim.TP_NOTIFICATION['minimum']:g}"` hours, so a cap of `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes is achievable in principle. The result is that notification is a small lever here: the post-notification recovery, not the vendor's notification, drives most breaches.
 
-The severity distribution is also worth noting. Third-party incidents produce an unusually high proportion of P1 classifications relative to their volume. This reflects the structural reality that vendor failures tend to be broad in scope when they occur — a payment processor outage or a cloud provider availability event affects multiple systems simultaneously, which drives outage duration above the P1 threshold regardless of the technical complexity of the underlying failure. Firms that manage third-party risk primarily through contract terms and periodic reviews should consider supplementing that approach with real-time vendor health monitoring — not because it changes the contractual obligation, but because early detection compresses the effective notification lag.
+## Sensitivity to the random seed {#sec-seeds}
 
-### On the methodology: why survival analysis belongs in the BCP toolkit
+The whole pipeline was rerun for seeds 1 to `{python} len(sweep)`. Single-seed results are one draw from these distributions.
 
-A brief note on the analytical approach, for readers who may be considering applying it to their own data. The Kaplan-Meier estimator has been a standard tool in clinical trial analysis for over sixty years. Its application to business continuity data is less common than it should be, given that the underlying data structure — time-to-event observations with a meaningful proportion of incomplete (censored) cases — is structurally identical to the problems it was designed to solve.
+```{python}
+#| label: tbl-seed-sweep
+#| tbl-cap: "Headline numbers across simulation seeds: median and 95% range"
 
-The specific advantage over conventional BCP reporting is the principled treatment of censored observations. An incident that is still open at the time of reporting is not missing data — it is a data point that contains genuine information about the lower bound of its eventual recovery time. Excluding it from the analysis, as mean-based reporting implicitly does, systematically understates the true recovery time distribution. Including it correctly, via the KM at-risk set mechanism, produces survival curves that reflect the full uncertainty of the population rather than only the completed cases. For a firm making RTO commitments to regulators and counterparties, that distinction matters.
+def row(label, col, d=1, scale=1.0):
+    q = (sweep[col].dropna() * scale).quantile([0.5, 0.025, 0.975])
+    return {"Quantity": label, "Median": f"{q[0.5]:.{d}f}", "2.5%": f"{q[0.025]:.{d}f}", "97.5%": f"{q[0.975]:.{d}f}"}
+
+show(pd.DataFrame([
+    row("Cyber KM median (h)", "cyber_km_median"),
+    row("Infrastructure KM median (h)", "infrastructure_km_median"),
+    row("Third-party KM median (h)", "third_party_km_median"),
+    row("Cyber P(recovered within RTO), %", "cyber_achievement", 1, 100),
+    row("Infrastructure P(recovered within RTO), %", "infrastructure_achievement", 1, 100),
+    row("Third-party P(recovered within RTO), %", "third_party_achievement", 1, 100),
+    row("Cyber KM p95 (h)", "cyber_km_p95", 0),
+    row("Cyber naive p95 (h)", "cyber_naive_p95", 0),
+    row("Cyber naive mean (h)", "cyber_naive_mean"),
+    row("Cyber true mean (h)", "cyber_true_mean"),
+    row("Cyber P(open after 168 h), KM, %", "cyber_s168_km", 1, 100),
+]))
+```
+
+`{python} NOTE` Each row summarises `{python} len(sweep)` independent datasets of 800 incidents.
+
+## Insights and conclusion
+
+### What the simulation shows
+
+Medians and achievement rates are estimated well by either approach when about `{python} pct(n_cens / n_total)` of incidents are censored independently of duration. The gap opens in the tail and the mean, and it opens widely when open incidents are the slow ones: the informative-censoring cyber naive median is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1))` low. Kaplan-Meier reduces that bias but does not remove it when censoring depends on duration.
+
+### Infrastructure
+
+The roughly even odds of meeting an `{python} f"{RTO['infrastructure']:g}"`-hour RTO (`{python} pct(ACH['infrastructure'][0])`) are produced by the chosen Weibull and RTO; they say nothing about real infrastructure. The reusable idea is the derivation: set the RTO at the hour where the KM curve reaches the chosen achievement target, and report that hour with its interval. Here that is `{python} hrs(derived['infrastructure'][0], 1)` for a target of `{python} pct(TARGET_ACHIEVEMENT)`.
+
+### Cyber
+
+A mean hides the tail. The KM p95 is `{python} hrs(est.loc['cyber', 'km_p95'])` while the naive mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)`, and the smoothed hazard declines gradually with no regime change, so there is no data-driven trigger hour for a tiered response in this study. Any such threshold would have to come from operational or regulatory considerations, such as the DORA reporting clocks above.
+
+### Third-party
+
+With notification modelled explicitly, capping it at `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes changes the breach probability from `{python} pct(tp_breach_actual, 1)` to `{python} pct(tp_breach_cap, 1)`, and removing it entirely gives `{python} pct(tp_breach_post, 1)`. Splitting the notification clock from the recovery clock is a sound way to measure the two intervals, but in this simulation it is not where most of the breach risk sits. The size of that effect depends on the assumed notification distribution; real vendor data would replace it.
 
 ### Conclusion
 
-Business continuity is often treated as an operational hygiene discipline — important, periodically tested, and reported through a dashboard of green and amber metrics that reassure rather than inform. This analysis argues for a different posture: one in which RTO targets are derived from the empirical recovery time distribution rather than set against it, in which tail risk is quantified explicitly rather than implied by a mean, and in which the survival function is the primary reporting artifact rather than an achievement percentage.
+Report recovery performance as a survival curve with confidence intervals and a derived RTO, and state how much of any headline number is sampling noise. Treat the findings above as properties of the simulator's assumptions, shown to illustrate how estimators behave, not as claims about real incident populations.
 
-The three findings here — infrastructure targets that are calibrated too tightly, information security tail risk that is invisible in mean-based reporting, and third-party governance gaps that no internal process improvement can close — are not evidence of a poorly run program. They are structural features of how different incident types behave, and they require structural responses. The firms that will navigate the next generation of operational resilience regulation most credibly are those that can demonstrate not just that they have RTO targets, but that those targets are grounded in quantitative evidence about how their own incident populations actually recover.
+## Reproducibility {#sec-reproducibility}
 
-## Session information
+### Quick start
+
+The repository is [seeking-eureka/business-continuity-recovery-time-analysis](https://github.com/seeking-eureka/business-continuity-recovery-time-analysis). Quarto 1.8 or later is required.
+
+```bash
+git clone https://github.com/seeking-eureka/business-continuity-recovery-time-analysis.git
+cd business-continuity-recovery-time-analysis
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+python scripts/verify.py && quarto render
+```
+
+### Environment
+
+```{python}
+#| label: tbl-environment
+#| tbl-cap: "Software versions used for this render"
+#| code-fold: true
+
+pkgs = ["numpy", "pandas", "scipy", "lifelines", "plotly", "great_tables"]
+env = pd.DataFrame({"Item": ["Python"] + pkgs,
+                    "Version": [sys.version.split()[0]] + [importlib.import_module(p).__version__ for p in pkgs]})
+show(env)
+```
+
+### Pipeline
+
+| Script | Purpose |
+|---|---|
+| `scripts/simulate_bcp_incidents.py` | Simulator; `--write-csv` regenerates `data/bcp_incidents.csv` |
+| `scripts/bcp_analysis.py` | Kaplan-Meier, log-rank and estimator helpers shared by every script and this page |
+| `scripts/verify.py` | Builds the data once, asserts invariants, prints every headline number |
+| `scripts/seed_sweep.py` | Reruns the pipeline for 300 seeds, writes `data/seed_sweep.csv` |
+| `tests/test_simulator.py` | pytest suite (`python -m pytest tests`) |
+
+### Data
+
+The data are synthetic and generated by the simulator. The analysed file must equal what the generator produces for the stated seed; rendering fails otherwise.
+
+```{python}
+#| label: tbl-checksums
+#| tbl-cap: "SHA-256 checksums of generated data files"
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16] + "…"
+
+show(pd.DataFrame({"File": ["data/bcp_incidents.csv", "data/seed_sweep.csv"],
+                   "SHA-256 (first 16 characters)": [sha("data/bcp_incidents.csv"), sha("data/seed_sweep.csv")]}))
+```
+
+### Parameters and seeds
+
+All parameters are module constants in `scripts/simulate_bcp_incidents.py` and are shown in the parameter table above. `simulate_incidents(n, seed)` creates its own random number generator; the primary dataset uses seed `{python} sim.RNG_SEED` and the sweep uses seeds 1 to `{python} len(sweep)`. Rendering does not modify any data file.
+
+### Known limitations
+
+Limits of reproducibility: results were produced with the versions above; other numpy or scipy builds can change the last digits of simulated values, and the hash check would then fail. Model limitations:
+
+1. Every parameter is an assumption. Real recovery data would replace the distributions, the incident mix and the RTOs.
+2. Censoring is simulated by two stylised rules. Real censoring mechanisms, such as reporting lags, may be more complex.
+3. The between-type differences are built in; the log-rank test cannot confirm them as real.
+4. Severity is a latent score, not an operational classification, so severity results reflect the assumed link to recovery.
+5. External figures were not used to calibrate anything. The [Uptime Institute 2023 outage analysis](https://uptimeinstitute.com/resources/research-and-reports/annual-outage-analysis-2023) states that "data relating to outages should be treated skeptically", a caution that applies equally here. No ENISA, Verizon DBIR or vendor figure is used.
+
+### Licenses
+
+The project is released under the [MIT License](license.qmd). Main dependencies: lifelines, plotly and great_tables (MIT); numpy, pandas and scipy (BSD-3-Clause), as stated in their package metadata.
+
+### Session information {#session-info}
 
 ```{python}
 #| label: session-info
 #| code-fold: false
 
-import importlib, sys
-
-pkgs = ["numpy", "pandas", "scipy", "lifelines", "plotly", "great_tables"]
-rows = []
-for pkg in pkgs:
-    try:
-        mod = importlib.import_module(pkg)
-        ver = getattr(mod, "__version__", "unknown")
-    except ImportError:
-        ver = "not installed"
-    rows.append({"Package": pkg, "Version": ver})
-
+import platform
 print(f"Python {sys.version}")
+print(platform.platform())
 print()
-si = pd.DataFrame(rows)
-print(si.to_string(index=False))
+print(env.to_string(index=False))
 ```
-
----
-
-Rendered with [Quarto](https://quarto.org/) \| Packages: `great_tables` `lifelines` `numby` `pandas` `plotly` `scipy`

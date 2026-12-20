@@ -4,6 +4,8 @@ project:
   render:
     - index.qmd
     - license.qmd
+  resources:
+    - verification.txt
 
 website:
   title: "Business continuity recovery time analysis"

@@ -1,0 +1,37 @@
+N = 800; by type {'cyber': 320, 'infrastructure': 280, 'third_party': 200}
+Censored: {'cyber': 18, 'infrastructure': 17, 'third_party': 26} (informative scenario: {'cyber': 46, 'infrastructure': 30, 'third_party': 24})
+Dataset SHA-256: 5bdb647a46f28ff6...
+
+KM median [95% CI], KM p95, 1 - S(RTO), S(168) [95% CI]
+  cyber           median 20.9 [17.6, 26.6]  p95 161.2  1-S(RTO) 0.522  S(168) 0.045 [0.024, 0.074]  min S 0.000
+  infrastructure  median 7.4 [6.5, 8.2]  p95 17.8  1-S(RTO) 0.549  S(168) 0.000 [0.000, 0.000]  min S 0.000
+  third_party     median 18.7 [16.6, 19.3]  p95 41.5  1-S(RTO) 0.737  S(168) 0.000 [0.000, 0.000]  min S 0.000
+
+Log-rank (event_observed): chi2 = 335.748, df = 2, p = 1.24e-73
+
+Estimators vs truth, non-informative censoring
+                true_median  naive_median  km_median  true_p95  naive_p95  km_p95  true_mean  naive_mean
+type                                                                                                    
+cyber                  21.0          19.6       20.9     169.8      127.6   161.2       49.6        39.7
+infrastructure          7.4           7.3        7.4      18.5       17.5    17.8        8.2         7.9
+third_party            18.5          17.7       18.7      41.5       39.3    41.5       20.0        19.3
+
+Estimators vs truth, informative censoring
+                true_median  naive_median  km_median  true_p95  naive_p95  km_p95  true_mean  naive_mean
+type                                                                                                    
+cyber                  21.0          17.5       22.2     169.8      118.9   270.2       49.6        36.4
+infrastructure          7.4           7.0        7.4      18.5       17.7    17.8        8.2         7.7
+third_party            18.5          17.7       18.3      41.5       36.2    38.6       20.0        19.0
+
+Spearman(outage, true recovery) by type: {'cyber': np.float64(0.79), 'infrastructure': np.float64(0.78), 'third_party': np.float64(0.74)}
+Share of true recovery < outage: 0 (asserted)
+CV of true recovery: {'cyber': 1.74, 'infrastructure': 0.63, 'third_party': 0.49}
+
+README key findings (seed 42 value; seed-sweep median and 95% range)
+  Infrastructure P(recovered within 8 h): 55%; seeds 56 (95% of seeds 51 to 62)%
+  Cyber KM p95: 161 h; seeds 233 (95% of seeds 163 to 342) h
+  Cyber naive mean: 40 h; true mean 50 h; seeds naive 44 (95% of seeds 35 to 55) h, true 60 (95% of seeds 46 to 81) h
+  Third-party P(recovered within 24 h): 74%; seeds 71 (95% of seeds 64 to 77)%
+  Informative censoring, cyber median bias: naive -23 (95% of seeds -33 to -13)%, KM 3 (95% of seeds -0 to 13)%
+
+All assertions passed.

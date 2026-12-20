@@ -79,4 +79,22 @@ print("\nSpearman(outage, true recovery) by type:",
        for t, g in df.groupby("incident_type")})
 print("Share of true recovery < outage: 0 (asserted)")
 print("CV of true recovery:", ba.cv_table(df).round(2).set_index("type")["cv"].to_dict())
+sweep = pd.read_csv(sim.CSV_PATH.parent / "seed_sweep.csv")
+
+
+def band(col, d=0, k=1.0):
+    q = (sweep[col].dropna() * k).quantile([0.5, 0.025, 0.975])
+    return f"{q[0.5]:.{d}f} (95% of seeds {q[0.025]:.{d}f} to {q[0.975]:.{d}f})"
+
+
+print("\nREADME key findings (seed 42 value; seed-sweep median and 95% range)")
+print(f"  Infrastructure P(recovered within 8 h): {100 * (1 - est.loc['infrastructure', 'km_p_exceed_rto']):.0f}%;"
+      f" seeds {band('infrastructure_achievement', 0, 100)}%")
+print(f"  Cyber KM p95: {est.loc['cyber', 'km_p95']:.0f} h; seeds {band('cyber_km_p95')} h")
+print(f"  Cyber naive mean: {est.loc['cyber', 'naive_mean']:.0f} h; true mean {est.loc['cyber', 'true_mean']:.0f} h;"
+      f" seeds naive {band('cyber_naive_mean')} h, true {band('cyber_true_mean')} h")
+print(f"  Third-party P(recovered within 24 h): {100 * (1 - est.loc['third_party', 'km_p_exceed_rto']):.0f}%;"
+      f" seeds {band('third_party_achievement', 0, 100)}%")
+print(f"  Informative censoring, cyber median bias: naive {band('inf_cyber_naive_median_bias', 0, 100)}%,"
+      f" KM {band('inf_cyber_km_median_bias', 0, 100)}%")
 print("\nAll assertions passed.")
