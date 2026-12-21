@@ -1,0 +1,164 @@
+---
+title: "RTO findings"
+subtitle: "Business continuity recovery time analysis: achievement, derived targets and conclusions"
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sys
+sys.path.insert(0, "scripts")
+from report_setup import *
+```
+
+## RTO achievement {#sec-rto}
+
+### Achievement by type
+
+The probability of recovering within the RTO is 1 − S(RTO) from the Kaplan-Meier curve, with a 95% confidence interval from the KM confidence band (see the [dataset summary](data.qmd#tbl-dataset-summary)). Incidents censored before the RTO elapsed are neither counted as met nor as breached; they remain in the at-risk set.
+
+### Exceedance beyond the RTO
+
+```{python}
+#| label: fig-rto-exceedance
+#| fig-cap: "Conditional exceedance: probability an incident still open at its RTO is open x hours later (Kaplan-Meier)"
+#| fig-alt: "Three declining curves showing, for incidents already past their RTO, the chance they remain unrecovered after additional hours."
+
+fig = go.Figure()
+xs = np.linspace(0, 120, 241)
+for t, colour in PALETTE.items():
+    s_rto = ba.km_surv_at(kmf[t], RTO[t])[0]
+    y = [ba.km_surv_at(kmf[t], RTO[t] + x)[0] / s_rto for x in xs]
+    fig.add_trace(go.Scatter(x=xs, y=y, mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5, shape="hv")))
+base_layout(fig, height=400, yaxis=dict(tickformat=".0%", range=[0, 1.02]))
+fig.update_xaxes(title="Hours beyond the RTO (x)")
+fig.update_yaxes(title="P(open at RTO + x | open at RTO)")
+fig.show()
+```
+
+`{python} NOTE`
+
+```{python}
+#| include: false
+def still_open(t, extra=EXCEED_H):
+    return ba.km_surv_at(kmf[t], RTO[t] + extra)[0] / ba.km_surv_at(kmf[t], RTO[t])[0]
+```
+
+**How to read the plot.** Each line follows only incidents still unresolved at their target time, so every line starts at 100%. The horizontal axis counts extra hours beyond the target. The height is the chance such an incident is still unresolved after that many extra hours. A line that falls quickly means overruns are short; a line that stays high means overruns drag on.
+
+**What the plot tells you.** Overruns differ sharply by type. A cyber incident already past its target has a `{python} pct(still_open('cyber'))` chance of still being open `{python} f"{EXCEED_H:g}"` hours later, against `{python} pct(still_open('infrastructure'))` for infrastructure and `{python} pct(still_open('third_party'))` for third-party. The cost of a miss is therefore far greater for cyber, which argues for the strongest escalation there. Overruns of the other two types are cleared much faster.
+
+### Achievement by severity
+
+```{python}
+#| label: fig-rto-by-severity
+#| fig-cap: "Kaplan-Meier RTO achievement by incident type and severity, with 95% confidence intervals"
+#| fig-alt: "Grouped bars of the probability of recovery within the RTO for P1, P2 and P3 by type, with error bars and a dotted line at the 80 percent policy target."
+
+sev = ba.km_by_type_severity(df)
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    s = sev[sev["type"] == t]
+    fig.add_trace(go.Bar(x=s["severity"], y=s["achievement"] * 100, name=LABELS[t], marker_color=colour,
+                         error_y=dict(type="data", symmetric=False,
+                                      array=(s["hi"] - s["achievement"]) * 100,
+                                      arrayminus=(s["achievement"] - s["lo"]) * 100)))
+fig.add_hline(y=TARGET_ACHIEVEMENT * 100, line_dash="dot", line_color="#888888", line_width=1.2,
+              annotation_text=f"{TARGET_ACHIEVEMENT:.0%} policy target (assumption, used to derive RTOs below)",
+              annotation_font_size=10, annotation_font_color="#888888")
+base_layout(fig, height=420, barmode="group", yaxis=dict(range=[0, 105], ticksuffix="%"))
+fig.update_xaxes(showgrid=False, categoryorder="array", categoryarray=["P1", "P2", "P3"])
+fig.update_yaxes(title="P(recovered within RTO)")
+fig.show()
+```
+
+`{python} NOTE`
+
+```{python}
+#| include: false
+sv = sev.set_index(["type", "severity"])
+n_above = int((sev["achievement"] >= TARGET_ACHIEVEMENT).sum())
+```
+
+**How to read the plot.** Each bar is the estimated chance of recovering within the target for one incident type and severity level (P1 is most severe, P3 least). Bar height is read on the left axis, and thin vertical lines show the 95% uncertainty range. The dotted horizontal line marks the assumed `{python} pct(TARGET_ACHIEVEMENT)` policy target.
+
+**What the plot tells you.** More severe incidents are less likely to meet their targets: for cyber, `{python} pct(sv.loc[('cyber', 'P1'), 'achievement'])` for P1 against `{python} pct(sv.loc[('cyber', 'P3'), 'achievement'])` for P3. The number of bars at or above the policy line is `{python} n_above` of `{python} len(sev)`. Groups are small (the smallest has `{python} int(sev["n"].min())` incidents), so the ranges are wide and neighbouring bars may differ by chance alone. A bar with a long vertical line is less reliable than one with a short line. Targets that ignore severity will be missed most often where it matters most.
+
+### Infrastructure: the breach rate follows from the parameters {#sec-infrastructure}
+
+Infrastructure recovery is Weibull(k = `{python} f"{infra_k}"`, θ = `{python} f"{infra_scale}"`) with an RTO of `{python} f"{RTO['infrastructure']:g}"` hours. Analytically the probability of recovery within the RTO is `{python} f"{infra_analytic_8:.3f}"` and the median is `{python} hrs(infra_analytic_median, 1)`. The Kaplan-Meier estimate is `{python} f"{ACH['infrastructure'][0]:.3f}"` (95% CI `{python} f"{ACH['infrastructure'][1]:.3f}"` to `{python} f"{ACH['infrastructure'][2]:.3f}"`). Roughly half of incidents breach because the chosen scale places the median just below the RTO; the simulator contains no vendor-dispatch or physical-intervention mechanism that could explain it.
+
+A target should be derived from the distribution rather than chosen by hand. The time by which `{python} pct(TARGET_ACHIEVEMENT)` of incidents have recovered is the hour at which S(t) first reaches `{python} f"{1 - TARGET_ACHIEVEMENT:.2f}"`:
+
+```{python}
+#| label: tbl-derived-rto
+#| tbl-cap: "Derived RTO: hour by which the target share of incidents has recovered (Kaplan-Meier)"
+
+rows = []
+for t in TYPES:
+    d, lo, hi = derived[t]
+    rows.append({"Incident type": LABELS[t], "Current RTO (h)": f"{RTO[t]:g}",
+                 "Derived RTO (h)": num(d, 1), "95% CI": ci_str(lo, hi, 1)})
+show(pd.DataFrame(rows))
+```
+
+`{python} NOTE`
+
+**How to read the table.** Each row shows, for one incident type, the current target and a derived target: the hour by which `{python} pct(TARGET_ACHIEVEMENT)` of incidents have recovered, read from the Kaplan-Meier curve. The last column gives a 95% range for the derived hour. Where the range is wide, the data cannot pin the target down precisely. Put simply, it is the target that would have been met four times out of five.
+
+**What the table tells you.** Meeting `{python} pct(TARGET_ACHIEVEMENT)` would take `{python} hrs(derived['infrastructure'][0], 1)` for infrastructure (range `{python} ci_str(derived['infrastructure'][1], derived['infrastructure'][2], 1)`), not the current `{python} f"{RTO['infrastructure']:g}"`, and `{python} hrs(derived['cyber'][0], 1)` for cyber, not `{python} f"{RTO['cyber']:g}"`. Third-party is closest, at `{python} hrs(derived['third_party'][0], 1)`. A target should be set from the curve and quoted with its range. These hours come from simulated data, so they show the method, not a recommendation for real systems.
+
+For infrastructure, a `{python} f"{ALT_RTO_H:g}"`-hour RTO would still be breached with probability `{python} pct(1 - infra_km_12[0], 1)` by Kaplan-Meier (analytic `{python} pct(1 - infra_analytic_12, 1)`), which is why that RTO does not meet the `{python} pct(TARGET_ACHIEVEMENT)` target. No P1 exception window is derived here: the severity strata are too small to support one.
+
+### Cyber: the tail is the risk
+
+The cyber KM 95th percentile is `{python} hrs(est.loc['cyber', 'km_p95'])` (95% CI `{python} ci_str(est.loc['cyber', 'km_p95_lo'], est.loc['cyber', 'km_p95_hi'], 0, ' hours')`) against an analytic `{python} hrs(cyber_p95_analytic)` for the generating lognormal. The naive p95 from completed incidents is `{python} hrs(est.loc['cyber', 'naive_p95'])`. Across seeds the naive p95 is `{python} seed_band('cyber_naive_p95', 0, 1, ' hours')` while the true sample p95 is `{python} seed_band('cyber_true_p95', 0, 1, ' hours')`, so a single seed is a weak basis for a tail figure.
+
+The probability that a cyber incident remains open after a week is `{python} pct(est.loc['cyber', 'km_p_exceed_168'], 1)` by KM (95% CI `{python} pct(est.loc['cyber', 'km_p_exceed_168_lo'], 1)` to `{python} pct(est.loc['cyber', 'km_p_exceed_168_hi'], 1)`; analytic `{python} pct(cyber_s168_analytic, 1)`; seeds `{python} seed_band('cyber_s168_km', 1, 100, '%')`). The naive cyber mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)` (seeds `{python} seed_band('cyber_naive_mean', 0, 1, ' hours')`) against a KM median of `{python} hrs(est.loc['cyber', 'km_median'], 1)`; the mean sits well above the median because a few very long incidents pull it up.
+
+### Third-party: is separating notification from recovery worth it? {#sec-third-party}
+
+Third-party incidents are the least variable of the three in this simulation: the coefficient of variation of true recovery time is `{python} " / ".join(f"{cv[t]:.2f}" for t in TYPES)` for cyber, infrastructure and third-party. What sets them apart is a notification delay before any recovery work starts, and the question is how much of the RTO breach that delay explains.
+
+```{python}
+#| label: tbl-notification
+#| tbl-cap: "Third-party RTO breach probability under notification what-ifs (Kaplan-Meier)"
+
+show(pd.DataFrame({
+    "Scenario": ["As simulated", f"Notification capped at {NOTIFICATION_CAP_H * 60:.0f} minutes",
+                 "Notification removed (post-notification recovery only)"],
+    "P(recovery exceeds RTO)": [pct(tp_breach_actual, 1), pct(tp_breach_cap, 1), pct(tp_breach_post, 1)],
+}))
+```
+
+`{python} NOTE`
+
+**How to read the table.** Each row answers a "what if" for third-party incidents: the chance of missing the `{python} f"{tp_rto:g}"`-hour target as simulated, with vendor notification capped at `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes, and with notification time removed altogether. In each case observed recovery times are shortened by the notification time taken out. The last row asks what would happen if vendors told the firm instantly.
+
+**What the table tells you.** Capping notification lowers the chance of a miss only from `{python} pct(tp_breach_actual, 1)` to `{python} pct(tp_breach_cap, 1)`, and removing it entirely reaches `{python} pct(tp_breach_post, 1)`. Most breaches come from the recovery work after the vendor has notified the firm, not from the wait for notification. On this evidence a contractual notification limit is worth having but is not a major lever.
+
+Median notification time is `{python} hrs(tp_notif_median, 1)`, and `{python} pct(tp_notif_p_over_cap)` of notified incidents took longer than `{python} f"{NOTIFICATION_CAP_H:g}"` hours. The what-if shifts observed times by the removed notification time and assumes nothing else changes. The simulator's minimum notification time is `{python} f"{sim.TP_NOTIFICATION['minimum']:g}"` hours, so a cap of `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes is achievable in principle.
+
+## Insights and conclusion
+
+### What the simulation shows
+
+Medians and achievement rates are estimated well by either approach when about `{python} pct(n_cens / n_total)` of incidents are censored independently of duration. The gap opens in the tail and the mean, and it opens widely when open incidents are the slow ones: the informative-censoring cyber naive median is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1))` low. Kaplan-Meier reduces that bias but does not remove it when censoring depends on duration.
+
+### Infrastructure
+
+The roughly even odds of meeting an `{python} f"{RTO['infrastructure']:g}"`-hour RTO (`{python} pct(ACH['infrastructure'][0])`) are produced by the chosen Weibull and RTO; they say nothing about real infrastructure. The reusable idea is the derivation: set the RTO at the hour where the KM curve reaches the chosen achievement target, and report that hour with its interval. Here that is `{python} hrs(derived['infrastructure'][0], 1)` for a target of `{python} pct(TARGET_ACHIEVEMENT)`.
+
+### Cyber
+
+A mean hides the tail. The KM p95 is `{python} hrs(est.loc['cyber', 'km_p95'])` while the naive mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)`, and the smoothed hazard declines gradually with no regime change, so there is no data-driven trigger hour for a tiered response in this study. Any such threshold would have to come from operational or regulatory considerations, such as the [DORA reporting clocks](index.qmd#background).
+
+### Third-party
+
+With notification modelled explicitly, capping it at `{python} f"{NOTIFICATION_CAP_H * 60:.0f}"` minutes changes the breach probability from `{python} pct(tp_breach_actual, 1)` to `{python} pct(tp_breach_cap, 1)`, and removing it entirely gives `{python} pct(tp_breach_post, 1)`. Splitting the notification clock from the recovery clock is a sound way to measure the two intervals, but in this simulation it is not where most of the breach risk sits. The size of that effect depends on the assumed notification distribution; real vendor data would replace it.
+
+### Conclusion
+
+Report recovery performance as a survival curve with confidence intervals and a derived RTO, and state how much of any headline number is sampling noise. Treat the findings above as properties of the simulator's assumptions, shown to illustrate how estimators behave, not as claims about real incident populations.

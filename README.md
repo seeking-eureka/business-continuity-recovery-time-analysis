@@ -1,67 +1,76 @@
 # When the Clock Starts Ticking: A Survival Analysis of Business Continuity Recovery Times
 
-> Quantifying RTO achievement across information security, infrastructure, and third-party incidents
+> A simulation study of RTO achievement across cyber, infrastructure and third-party incidents
 
 **Author:** Patrick Lefler </br>
 **Published:** April 14, 2026 <br/>
-**Rendered:** https://patrick-lefler.github.io/pyQuarto_business_continuity_recovery_time_analysis_2026-04-14/
-
----
+**Rendered:** http://seeking-eureka.com/business-continuity-recovery-time-analysis/
 
 ## Project Introduction
 
-> Applies Kaplan-Meier survival analysis to 800 simulated business continuity incidents to quantify where RTO commitments break down, by how much, and why mean-based reporting conceals the answer.
-
----
+> Uses simulated incidents with known true recovery times to show how Kaplan-Meier survival analysis compares with naive mean-based RTO reporting when some incidents are still open at the snapshot date.
 
 ## Overview
 
-Most business continuity programs report recovery performance as a mean recovery time measured against a stated RTO. That framing systematically misrepresents the underlying distribution: a small number of severe, long-duration incidents inflate the mean while concealing tail risk entirely. This project applies the Kaplan-Meier estimator — a non-parametric survival analysis method — to 800 synthetic incidents across three categories (cyber, infrastructure, third-party) to produce empirical recovery time distributions that account for right-censored observations.
+Most business continuity programs report recovery performance as a mean recovery time against a stated RTO. This project simulates 800 incidents across three categories (cyber, infrastructure, third-party), keeps each incident's true recovery time, applies right-censoring, and compares naive estimates with the Kaplan-Meier estimator against the truth.
 
-The dataset is calibrated to published industry benchmarks from the Uptime Institute Annual Outage Analysis and ENISA Threat Landscape reports, with incident durations linked via a Gaussian copula (ρ = 0.65) to model realistic co-movement between outage severity and recovery time. The intended output is a decision-support framework for risk committees and operational resilience teams who need defensible, quantitative evidence for RTO target-setting — not achievement percentages against targets set without reference to the empirical distribution.
-
----
+All parameters are illustrative assumptions of the author. They are not calibrated to ENISA, Uptime Institute, Verizon DBIR or any vendor data. The study is a methods demonstration; it makes no claim about how real incidents behave.
 
 ## Tech Stack
 
-- **Language:** Python
-- **Framework:** [Quarto](https://quarto.org/)
-- **Primary Libraries:** pandas, numpy, scipy, lifelines, plotly, great_tables
-- **Deployment/Output:** Embedded-resource HTML Document
+- **Language:** Python 3.12
+- **Framework:** [Quarto](https://quarto.org/) 1.8 or later
+- **Libraries:** pandas, numpy, scipy, lifelines, plotly, great_tables (pinned in `requirements.txt`)
+- **Output:** Quarto website (5 pages) in `docs/`
 
----
+## How to reproduce
+
+```bash
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+python scripts/verify.py        # builds the data, asserts invariants, prints headline numbers
+quarto render                   # renders docs/ (set QUARTO_PYTHON to .venv/bin/python if needed)
+```
+
+To regenerate the data or the seed sweep: `python scripts/simulate_bcp_incidents.py --write-csv` and `python scripts/seed_sweep.py`. Run the tests with `python -m pytest tests`.
 
 ## Repository Structure
 
 ```
-├── data/               # Raw and processed data (ensure .gitignore for sensitive info)
-├── scripts/            # Helper Python scripts or modules
-├── models/             # Saved model objects (.pkl)
-├── output/             # Rendered HTML files
-├── _brand.yml          # Brand configuration (colors, typography)
-├── _quarto.yml         # Project configuration
-└── index.qmd           # Main Quarto entry point
+├── .github/workflows/ci.yml   # pytest and verify.py on push
+├── CHANGELOG.md               # fixes made after the critical review
+├── LICENSE
+├── README.md
+├── _brand.yml
+├── _quarto.yml
+├── assets/images/             # logo and favicon
+├── data/                      # synthetic incidents and the seed sweep
+├── data.qmd                   # Data: simulation design and censoring
+├── docs/                      # rendered site (generated)
+├── findings.qmd               # Findings: achievement, derived RTOs, conclusions
+├── index.qmd                  # Overview
+├── license.qmd
+├── reproducibility.qmd        # Reproducibility
+├── requirements.txt
+├── scripts/                   # simulator, analysis helpers, report_setup.py, verify.py, seed_sweep.py
+├── survival.qmd               # Survival: KM curves, tests, ground-truth check
+├── tests/                     # pytest suite
+├── theme.scss
+└── verification.txt           # verify.py output
 ```
-
----
 
 ## Key Findings
 
-**Infrastructure targets are miscalibrated, not misexecuted.** The 8-hour RTO is breached roughly half the time despite infrastructure incidents carrying the shortest median recovery times of any category. The failure is in target-setting: any incident requiring physical intervention, vendor dispatch, or multi-system coordination will breach the target regardless of response team performance. Recalibrating to 12 hours for standard incidents replaces an aspirational number with a defensible one.
+Values are for seed 42; ranges give the median and 95% range over 300 seeds (source: `verification.txt` (copied to `docs/`)).
 
-**Information security tail risk is invisible in mean-based reporting.** The p95 recovery time for cyber incidents approaches 180 hours — one in twenty incidents remains in active recovery after a full calendar week. A mean recovery time of ~50 hours, reported against a 24-hour RTO, obscures this entirely. The Kaplan-Meier curve reveals a structural step change around 48 hours that marks the boundary between incidents following the standard escalation path and those requiring a fundamentally different response posture.
-
-**Third-party RTO governance requires contractual separation of obligations.** A meaningful portion of third-party recovery time is constitutionally outside the firm's control: notification lag, incident scoping, and minimum vendor response time precede any internal action. A single RTO measured from incident start conflates two distinct obligations. Separating the vendor notification window (enforceable by contract) from the firm's post-notification recovery window (addressable through internal process) creates two measurable, enforceable targets where currently there is one unenforceable aggregate.
-
----
+- **Infrastructure.** The probability of recovering within the 8-hour RTO is 55% (seeds: 56%, 51 to 62%). This follows from the chosen Weibull parameters and RTO, not from any mechanism in the data.
+- **Cyber.** The Kaplan-Meier 95th percentile is 161 hours (seeds: 233 hours, 163 to 342). The naive mean of completed incidents is 40 hours against a true mean of 50 hours (seeds: 44 against 60 hours). Single-seed tail figures are unreliable.
+- **Third-party.** The probability of recovering within the 24-hour RTO is 74% (seeds: 71%, 64 to 77%). Capping vendor notification at 90 minutes changes the breach probability only slightly, so notification is a small lever in this simulation.
+- **Method.** When open incidents skew long and severe, the naive cyber median is biased low (seeds: -23%, -33 to -13%); the Kaplan-Meier median is closer (seeds: 3%, 0 to 13%) but not unbiased. With independent censoring the two agree closely on medians.
 
 ## License
 
 This project is licensed under the MIT License. See the LICENSE file for details.
 
----
-
 ## Contact
 
-Patrick Lefler — [LinkedIn](https://www.linkedin.com/in/patricklefler/) | [Website](https://patrick-lefler.github.io) | [Substack](https://substack.com/@pflefler)
-
+Patrick Lefler — [LinkedIn](https://www.linkedin.com/in/patricklefler/) | [Website](https://seeking-eureka.com) | [Substack](https://substack.com/@pflefler)

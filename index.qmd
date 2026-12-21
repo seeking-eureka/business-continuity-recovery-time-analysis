@@ -1,0 +1,46 @@
+---
+title: "When the Clock Starts Ticking: A Survival Analysis of Business Continuity Recovery Times"
+subtitle: "A simulation study of RTO achievement across cyber, infrastructure and third-party incidents"
+author: "Patrick Lefler"
+date: "April 14, 2026"
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sys
+sys.path.insert(0, "scripts")
+from report_setup import *
+```
+
+## Introduction
+
+Recovery time objectives (RTOs) are among the most quoted numbers in business continuity management, yet they are usually reported as an average against a target. This study asks what changes when recovery time is treated as time-to-event data: incidents still open when the data are pulled are right-censored, and the Kaplan-Meier (KM) estimator uses them instead of discarding them.
+
+The data are simulated: `{python} n_total` incidents across three types, with every parameter an assumption of the author (see the callout below; details on the [Data page](data.qmd)). Because the simulator keeps each incident's true recovery time, every estimator can be checked against the truth, which real incident logs never allow.
+
+The headline results, each quoted with the spread across `{python} len(sweep)` simulation seeds:
+
+- **Infrastructure.** The probability of meeting the `{python} f"{RTO['infrastructure']:g}"`-hour RTO is `{python} pct(ACH['infrastructure'][0])` by Kaplan-Meier (95% CI `{python} pct(ACH['infrastructure'][1])` to `{python} pct(ACH['infrastructure'][2])`); across seeds `{python} seed_band('infrastructure_achievement', 0, 100, '%')`. That is a consequence of the parameters chosen, not a discovery (see [Findings](findings.qmd#sec-infrastructure)).
+- **Cyber.** The tail is long: the KM 95th percentile is `{python} hrs(est.loc['cyber', 'km_p95'])` (seeds: `{python} seed_band('cyber_km_p95', 0, 1, ' hours')`). The naive mean of completed incidents, `{python} hrs(est.loc['cyber', 'naive_mean'])`, sits far below the true mean of `{python} hrs(est.loc['cyber', 'true_mean'])`.
+- **Third-party.** The probability of meeting the `{python} f"{RTO['third_party']:g}"`-hour RTO is `{python} pct(ACH['third_party'][0])` (seeds: `{python} seed_band('third_party_achievement', 0, 100, '%')`). Whether splitting vendor notification from recovery would help is examined with an explicit notification variable.
+- **Method.** With censoring that depends on incident duration, the naive median for cyber incidents is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1))` below the truth, against `{python} pct(abs(est_inf.loc['cyber', 'km_median'] / est_inf.loc['cyber', 'true_median'] - 1))` off for KM. With censoring unrelated to duration the two agree closely (see [Does survival analysis change the answer?](survival.qmd#sec-ground-truth)).
+
+::: {.callout-warning icon="false"}
+## What this study can and cannot show
+
+This is a methods demonstration with known ground truth, not an empirical study of how incidents behave. Every distribution, incident mix, RTO and censoring rule is an illustrative assumption. The differences between incident types, and the log-rank test that detects them, are guaranteed by simulating three different distribution families; they are not evidence about real firms. What the study can show is how well each estimator recovers a known truth under stated censoring, and how much of any headline number is sampling noise.
+:::
+
+## Background
+
+RTOs appear in board risk appetites, supervisory expectations and vendor contracts. Frameworks that ask firms to define and test recovery objectives include NIST SP 800-34 ([contingency planning guide](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)), the FFIEC [Business Continuity Management booklet](https://ithandbook.ffiec.gov/it-booklets/business-continuity-management/) and, for EU financial entities, Articles 11 and 12 of DORA ([Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng)), which cover ICT business continuity and backup and recovery. Incident reporting under DORA runs on a separate clock ([Delegated Regulation (EU) 2025/301, Article 5](https://eur-lex.europa.eu/eli/reg_del/2025/301/oj/eng)): initial notification within four hours of classifying an incident as major and no later than 24 hours after becoming aware of it, an intermediate report within 72 hours of the initial notification, and a final report no later than one month after the intermediate report.
+
+Most programs summarise recovery by a mean per incident type. For right-skewed data the mean is a poor summary, and it says nothing about the probability that a given incident breaches its target. The Kaplan-Meier estimator gives a survival curve S(t), the probability an incident has not recovered by hour t, and handles incidents still open at the snapshot as censored observations.
+
+::: {.callout-note icon="false"}
+## Kaplan-Meier estimator
+
+The Kaplan-Meier estimator is a non-parametric estimate of the time until an event, here full recovery. At each observed recovery time it reduces the curve by the share of at-risk incidents that recovered. An incident still open at the snapshot stays in the at-risk set until its last observation and then leaves it, so it contributes the information that recovery took at least that long. The estimate is unbiased when censoring is unrelated to how long recovery would have taken; if open incidents are disproportionately the slow ones, it can still be biased, which the study tests on the [Survival page](survival.qmd#sec-ground-truth).
+:::
