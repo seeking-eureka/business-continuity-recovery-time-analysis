@@ -21,7 +21,7 @@ All parameters are illustrative assumptions of the author. They are not calibrat
 - **Language:** Python 3.12
 - **Framework:** [Quarto](https://quarto.org/) 1.8 or later
 - **Libraries:** pandas, numpy, scipy, lifelines, plotly, great_tables (pinned in `requirements.txt`)
-- **Output:** Quarto website in `docs/`
+- **Output:** Quarto website (5 pages) in `docs/`
 
 ## How to reproduce
 
@@ -42,15 +42,20 @@ To regenerate the data or the seed sweep: `python scripts/simulate_bcp_incidents
 ├── README.md
 ├── _brand.yml
 ├── _quarto.yml
+├── assets/images/             # logo and favicon
 ├── data/                      # synthetic incidents and the seed sweep
+├── data.qmd                   # Data: simulation design and censoring
 ├── docs/                      # rendered site (generated)
-├── verification.txt           # verify.py output
-├── index.qmd                  # the report
+├── findings.qmd               # Findings: achievement, derived RTOs, conclusions
+├── index.qmd                  # Overview
 ├── license.qmd
+├── reproducibility.qmd        # Reproducibility
 ├── requirements.txt
-├── scripts/                   # simulator, analysis helpers, verify.py, seed_sweep.py
+├── scripts/                   # simulator, analysis helpers, report_setup.py, verify.py, seed_sweep.py
+├── survival.qmd               # Survival: KM curves, tests, ground-truth check
 ├── tests/                     # pytest suite
-└── theme.scss
+├── theme.scss
+└── verification.txt           # verify.py output
 ```
 
 ## Key Findings

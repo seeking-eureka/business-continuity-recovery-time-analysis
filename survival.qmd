@@ -1,0 +1,284 @@
+---
+title: "Survival analysis"
+subtitle: "Business continuity recovery time analysis: Kaplan-Meier curves, tests and the ground-truth check"
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sys
+sys.path.insert(0, "scripts")
+from report_setup import *
+```
+
+## Curves and tests {#sec-survival}
+
+### Kaplan-Meier recovery curves
+
+S(t) is the probability an incident has not recovered by hour t. The time axis is logarithmic so the full curve, including the tail, is visible. Tick marks show censored incidents at their observed times.
+
+```{python}
+#| label: fig-km-curves
+#| fig-cap: "Kaplan-Meier survival curves by incident type with 95% confidence bands (log time axis)"
+#| fig-alt: "Three step curves falling from 1 to 0 over time on a log axis, with shaded confidence bands, RTO lines and censoring ticks."
+
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    k = kmf[t]
+    sub = df[df["incident_type"] == t]
+    sf = k.survival_function_.iloc[:, 0]
+    ci = k.confidence_interval_
+    tt = sf.index.to_numpy()
+    tt = np.where(tt <= 0, 0.01, tt)
+    fig.add_trace(go.Scatter(x=list(tt) + list(tt[::-1]), y=list(ci.iloc[:, 1]) + list(ci.iloc[:, 0][::-1]),
+                             fill="toself", fillcolor=f"rgba({RGBA[t]},0.14)", line=dict(width=0),
+                             showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=tt, y=sf, mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5, shape="hv")))
+    ct = sub.loc[sub["censored"], "recovery_hours"].to_numpy()
+    fig.add_trace(go.Scatter(x=ct, y=[ba.km_surv_at(k, c)[0] for c in ct], mode="markers",
+                             marker=dict(symbol="line-ns", size=9, color=colour, line=dict(color=colour, width=1.5)),
+                             showlegend=False, hovertemplate="Censored at %{x:.1f} h<extra></extra>"))
+    fig.add_vline(x=RTO[t], line_dash="dash", line_color=colour, line_width=1.2, opacity=0.6)
+fig.add_hline(y=0.5, line_dash="dot", line_color="#999999", line_width=1,
+              annotation_text="Median", annotation_font_size=10, annotation_font_color="#999999")
+base_layout(fig, height=480, yaxis=dict(tickformat=".0%", range=[0, 1.05]))
+fig.update_xaxes(type="log", title="Time to recovery (hours)",
+                 tickvals=[1, 2, 4, 8, 16, 24, 48, 72, 168, 500], ticktext=["1", "2", "4", "8", "16", "24", "48", "72", "168", "500"])
+fig.update_yaxes(title="Probability not yet recovered, S(t)")
+fig.show()
+```
+
+`{python} NOTE` Dashed vertical lines mark each type's RTO.
+
+**How to read the plot.** Each stepped line shows, hour by hour, the chance that an incident of that type is still unresolved. It starts at 100% and falls as incidents recover. The horizontal axis is hours on a log scale. Shaded bands show statistical uncertainty, short ticks mark incidents still open when follow-up ended, and dashed vertical lines mark each type's target.
+
+**What the plot tells you.** Read where a line crosses its dashed target line: that height is the chance of missing the target. It is `{python} pct(est.loc['cyber', 'km_p_exceed_rto'])` for cyber, `{python} pct(est.loc['infrastructure', 'km_p_exceed_rto'])` for infrastructure and `{python} pct(est.loc['third_party', 'km_p_exceed_rto'])` for third-party. Cyber's line also falls slowly in the tail, so a few incidents last far longer than the rest. Lines further left mean faster recovery. Where a shaded band is wide the estimate is less certain, which happens mostly at long times when few incidents remain.
+
+### Log-rank test and effect sizes
+
+```{python}
+#| label: tbl-logrank
+#| tbl-cap: "Multivariate log-rank test (null hypothesis: all survival curves are equal)"
+
+def fmt_p(p):
+    if p < 1e-6:
+        return "< 1e-6"
+    return f"{p:.1e}" if p < 1e-3 else f"{p:.4f}"
+
+show(pd.DataFrame({
+    "Test statistic": [f"{lr.test_statistic:.3f}"],
+    "Degrees of freedom": [lr.degrees_of_freedom],
+    "p-value": [fmt_p(lr.p_value)],
+    "Interpretation": ["Reject H₀: curves differ" if lr.p_value < 0.05 else "Fail to reject H₀"],
+}))
+```
+
+**How to read the table.** This table tests whether the three incident types share one recovery pattern. The test statistic measures how far apart the curves are; larger means more different. "Degrees of freedom" is the number of independent comparisons (types minus one). The p-value is the probability of differences this large if the types were truly identical; "< 1e-6" means under one in a million.
+
+**What the table tells you.** The statistic is `{python} f"{lr.test_statistic:.1f}"` on `{python} lr.degrees_of_freedom` degrees of freedom, so the curves clearly differ. That was guaranteed by construction, because the simulator draws each type from a different statistical shape. The result confirms the code works; it is not evidence that real incident types differ. The size of the gaps, in the next table, matters more than the p-value.
+
+```{python}
+#| label: tbl-pairwise
+#| tbl-cap: "Pairwise log-rank tests (Holm-adjusted) and difference in Kaplan-Meier medians"
+
+rows = []
+for _, r in pw.iterrows():
+    d = est.loc[r["a"], "km_median"] - est.loc[r["b"], "km_median"]
+    rows.append({"Comparison": f"{LABELS[r['a']]} vs {LABELS[r['b']]}",
+                 "Statistic": f"{r['test_statistic']:.1f}", "p (Holm)": fmt_p(r["p_holm"]),
+                 "Difference in KM median (h)": f"{d:+.1f}"})
+show(pd.DataFrame(rows))
+```
+
+```{python}
+#| include: false
+pwd = {(r.a, r.b): r for r in pw.itertuples()}
+gap = lambda a, b: est.loc[a, "km_median"] - est.loc[b, "km_median"]
+```
+
+**How to read the table.** Each row compares two incident types. The statistic is the same distance measure as before. "p (Holm)" is the probability of such a gap arising by chance, adjusted for making three comparisons at once. The last column is the difference between the two typical (median) recovery times in hours; a positive number means the first type is slower.
+
+**What the table tells you.** `{python} int((pw['p_holm'] < 0.05).sum())` of `{python} len(pw)` pairs differ clearly. The largest median gap is cyber against infrastructure, `{python} hrs(gap('cyber', 'infrastructure'), 1)`. Cyber and third-party medians are only `{python} hrs(abs(gap('cyber', 'third_party')), 1)` apart, yet their curves still differ, because cyber's long tail rather than its middle drives the difference. Gaps in hours say more about practical importance than p-values, which are tiny for every pair here because the sample is large and the types were built to differ.
+
+### Median recovery time with confidence intervals
+
+```{python}
+#| label: tbl-km-medians
+#| tbl-cap: "Kaplan-Meier median recovery time with 95% confidence intervals"
+
+def verdict(e, rto):
+    if e["km_median_hi"] < rto:
+        return "Within target"
+    if e["km_median_lo"] > rto:
+        return "Exceeds target"
+    return "Indeterminate"
+
+rows = []
+for t in TYPES:
+    e = est.loc[t]
+    rows.append({"Incident type": LABELS[t], "KM median (h)": f"{e['km_median']:.1f}",
+                 "95% CI lower": f"{e['km_median_lo']:.1f}", "95% CI upper": f"{e['km_median_hi']:.1f}",
+                 "RTO (h)": f"{RTO[t]:g}", "Median vs RTO": verdict(e, RTO[t])})
+show(pd.DataFrame(rows))
+```
+
+`{python} NOTE`
+
+```{python}
+#| include: false
+verd = {t: verdict(est.loc[t], RTO[t]) for t in TYPES}
+indet = [LABELS[t].lower() for t in TYPES if verd[t] == "Indeterminate"]
+```
+
+**How to read the table.** Each row gives the typical (median) recovery time for one type, estimated while allowing for open incidents, with a 95% confidence range: the values plausible given the sample size. The last column compares that range with the target. "Within target" means the whole range is below the target, "Exceeds target" means it is entirely above, and "Indeterminate" means the target lies inside the range.
+
+**What the table tells you.** `{python} sum(v == "Within target" for v in verd.values())` of the three types is clearly within target. For `{python} " and ".join(indet)`, the target lies inside the range, so the data cannot say whether the typical incident meets it. The cyber median is `{python} hrs(est.loc['cyber', 'km_median'], 1)` with a range of `{python} ci_str(est.loc['cyber', 'km_median_lo'], est.loc['cyber', 'km_median_hi'], 1)` hours, against a `{python} f"{RTO['cyber']:g}"`-hour target. A median just under the target is not yet a pass, and one just over it is not yet a failure.
+
+### Hazard of recovery {#sec-hazard}
+
+If cyber recovery had a regime change, such as a "severe path" taking over after some hour, the recovery hazard would jump at that hour. The Nelson-Aalen smoothed hazard below, with the true hazard of the simulator's lognormal overlaid, shows no such break.
+
+```{python}
+#| label: fig-hazard
+#| fig-cap: "Smoothed recovery hazard for cyber incidents: estimate and true hazard"
+#| fig-alt: "A smoothed hazard curve for cyber incidents declining gradually with time, with the true lognormal hazard drawn over it."
+
+cy = df[df["incident_type"] == "cyber"]
+naf = NelsonAalenFitter().fit(cy["recovery_hours"], cy["event"])
+sh = naf.smoothed_hazard_(bandwidth=10.0)
+sh = sh[(sh.index > 4) & (sh.index < 150)]
+grid = np.linspace(4, 150, 300)
+mu, sg = sim.CYBER_RECOVERY["mu"], sim.CYBER_RECOVERY["sigma"]
+true_h = stats.lognorm.pdf(grid, s=sg, scale=np.exp(mu)) / stats.lognorm.sf(grid, s=sg, scale=np.exp(mu))
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=sh.index, y=sh.iloc[:, 0], mode="lines", name="Smoothed Nelson-Aalen (bandwidth 10 h)",
+                         line=dict(color=PALETTE["cyber"], width=2.5)))
+fig.add_trace(go.Scatter(x=grid, y=true_h, mode="lines", name="True hazard",
+                         line=dict(color="#555555", width=1.8, dash="dash")))
+base_layout(fig, height=400)
+fig.update_xaxes(title="Hours since incident start")
+fig.update_yaxes(title="Recovery hazard (per hour)")
+fig.show()
+```
+
+`{python} NOTE` The simulator's cyber recovery is a single lognormal, so its hazard declines smoothly.
+
+**How to read the plot.** The vertical axis shows the recovery hazard: roughly, the chance per hour that an incident still open at that moment recovers in the next hour. The orange line is estimated from the cyber incidents. The dashed grey line is the true hazard built into the simulator. The horizontal axis is hours since the incident started.
+
+**What the plot tells you.** The hazard falls gradually as time passes: the longer a cyber incident has lasted, the less likely it is to end in the next hour. There is no sudden jump or drop at any hour, so the data give no support for a special trigger such as a 48-hour threshold. The estimate follows the true line, with wobble from the limited sample.
+
+## Does survival analysis change the answer? {#sec-ground-truth}
+
+Because the true recovery time of every incident is known, two approaches can be compared with it: the naive one (drop open incidents and summarise the rest, including the mean) and Kaplan-Meier. Each table shows the truth, the naive estimate and the KM estimate with its 95% confidence interval, first with non-informative censoring (the primary dataset) and then with informative censoring, where longer and P1 incidents are more likely to be open at the snapshot.
+
+```{python}
+#| label: tbl-ground-truth
+#| tbl-cap: "Estimators against ground truth, non-informative censoring (primary dataset)"
+
+def truth_table(e):
+    rows = []
+    for t in TYPES:
+        r = e.loc[t]
+        rows.append({
+            "Type": LABELS[t],
+            "Median: true": f"{r['true_median']:.1f}", "Median: naive": f"{r['naive_median']:.1f}",
+            "Median: KM [CI]": with_ci(r, "km_median", "km_median_lo", "km_median_hi"),
+            "p95: true": f"{r['true_p95']:.0f}", "p95: naive": f"{r['naive_p95']:.0f}",
+            "p95: KM [CI]": ("not reached" if pd.isna(r["km_p95"]) else with_ci(r, "km_p95", "km_p95_lo", "km_p95_hi", 0)),
+            "P(>RTO): true": pct(r["true_p_exceed_rto"], 1), "P(>RTO): naive": pct(r["naive_p_exceed_rto"], 1),
+            "P(>RTO): KM [CI]": with_ci(r, "km_p_exceed_rto", "km_p_exceed_rto_lo", "km_p_exceed_rto_hi", 1, 100, "%"),
+            "P(>168h): true": pct(r["true_p_exceed_168"], 1), "P(>168h): naive": pct(r["naive_p_exceed_168"], 1),
+            "P(>168h): KM [CI]": with_ci(r, "km_p_exceed_168", "km_p_exceed_168_lo", "km_p_exceed_168_hi", 1, 100, "%"),
+            "Mean: true": f"{r['true_mean']:.1f}", "Mean: naive": f"{r['naive_mean']:.1f}",
+        })
+    return pd.DataFrame(rows)
+
+show(truth_table(est))
+```
+
+**How to read the table.** Each row is an incident type. Column groups compare three versions of the same quantity: the "true" value, known because the simulator keeps every incident's real recovery time; the "naive" value, from completed incidents only; and the Kaplan-Meier (KM) estimate with its 95% range in brackets. The quantities are the median, the 95th percentile (p95), the chance of exceeding the target or one week, and the mean.
+
+**What the table tells you.** Here open incidents are unrelated to duration, and the KM and naive medians are close. The naive approach understates the tail and the mean: for cyber its mean is `{python} hrs(est.loc['cyber', 'naive_mean'], 1)` against a true `{python} hrs(est.loc['cyber', 'true_mean'], 1)`, and its p95 is `{python} hrs(est.loc['cyber', 'naive_p95'])` against `{python} hrs(est.loc['cyber', 'true_p95'])`. KM is closer at `{python} hrs(est.loc['cyber', 'km_p95'])`. For infrastructure and third-party the choice barely matters.
+
+```{python}
+#| label: tbl-ground-truth-informative
+#| tbl-cap: "Estimators against ground truth, informative censoring (open incidents skew long and severe)"
+
+show(truth_table(est_inf))
+```
+
+`{python} NOTE` Times are in hours. Informative scenario: `{python} int(est_inf["censored"].sum())` censored. "Naive" uses completed recoveries only.
+
+**How to read the table.** This table has the same layout as the previous one, but incidents that run long, and P1 (most severe) incidents, are more likely to be open when the data are pulled. Open incidents are then a biased subset, not a random sample. "True" is the known real value, "naive" uses completed incidents only, and "KM" is the Kaplan-Meier estimate with a 95% range.
+
+**What the table tells you.** The naive estimate now misses badly: the cyber median is `{python} hrs(est_inf.loc['cyber', 'naive_median'], 1)` against a true `{python} hrs(est_inf.loc['cyber', 'true_median'], 1)`. KM is much closer at `{python} hrs(est_inf.loc['cyber', 'km_median'], 1)` but not perfect, and its p95 of `{python} hrs(est_inf.loc['cyber', 'km_p95'])` overshoots the true `{python} hrs(est_inf.loc['cyber', 'true_p95'])`. The method matters most when open incidents are the slow ones, and even KM then needs caution.
+
+With informative censoring, the naive cyber median is `{python} pct(abs(est_inf.loc['cyber', 'naive_median'] / est_inf.loc['cyber', 'true_median'] - 1), 1)` below the truth (seeds: `{python} seed_band('inf_cyber_naive_median_bias', 1, 100, '%')`), while the KM median is `{python} pct(abs(est_inf.loc['cyber', 'km_median'] / est_inf.loc['cyber', 'true_median'] - 1), 1)` off (seeds: `{python} seed_band('inf_cyber_km_median_bias', 1, 100, '%')`). KM is better but not unbiased: censoring that depends on duration violates its assumption, and the KM cyber p95 of `{python} hrs(est_inf.loc['cyber', 'km_p95'])` overshoots the true `{python} hrs(est_inf.loc['cyber', 'true_p95'])`. KM clearly beats the naive estimator only where open incidents are the slow ones.
+
+### Severity and type effects (Cox model)
+
+```{python}
+#| label: tbl-cox
+#| tbl-cap: "Cox proportional hazards model: hazard ratios for recovery (hazard ratio above 1 means faster recovery)"
+
+s = cph.summary
+names = {"infrastructure": "Infrastructure (vs cyber)", "third_party": "Third-party (vs cyber)",
+         "sev_P1": "P1 (vs P3)", "sev_P2": "P2 (vs P3)"}
+rows = [{"Covariate": names[i], "Hazard ratio": f"{r['exp(coef)']:.2f}",
+         "95% CI": f"{r['exp(coef) lower 95%']:.2f} to {r['exp(coef) upper 95%']:.2f}",
+         "p": fmt_p(r["p"]),
+         "PH test p": fmt_p(ph_test.loc[i, "p"])} for i, r in s.iterrows()]
+show(pd.DataFrame(rows))
+```
+
+`{python} NOTE` Severity effects exist because the simulator correlates the impact score with recovery.
+
+```{python}
+#| include: false
+hr = cph.summary["exp(coef)"]
+```
+
+**How to read the table.** This model estimates how incident type and severity change the speed of recovery. A hazard ratio above 1 means faster recovery than the comparison group (cyber for type, P3 for severity); below 1 means slower. The 95% range shows plausible values, and p is the chance of seeing such an effect if there were none. The last column tests whether the effect stays constant over time.
+
+**What the table tells you.** Infrastructure recovers about `{python} f"{hr['infrastructure']:.1f}"` times as fast as cyber, and P1 incidents recover at about `{python} f"{hr['sev_P1']:.2f}"` times the rate of P3. The constancy test is failed by `{python} int((ph_test["p"] < 0.05).sum())` of `{python} len(ph_test)` rows, so each ratio is an average over time, not a fixed multiplier. Use the direction and rough size, not the exact figure. The severity effect appears only because the simulator links the impact score to recovery.
+
+## Sensitivity to the random seed {#sec-seeds}
+
+The whole pipeline was rerun for seeds 1 to `{python} len(sweep)`. Single-seed results are one draw from these distributions.
+
+```{python}
+#| label: tbl-seed-sweep
+#| tbl-cap: "Headline numbers across simulation seeds: median and 95% range"
+
+def row(label, col, d=1, scale=1.0):
+    q = (sweep[col].dropna() * scale).quantile([0.5, 0.025, 0.975])
+    return {"Quantity": label, "Median": f"{q[0.5]:.{d}f}", "2.5%": f"{q[0.025]:.{d}f}", "97.5%": f"{q[0.975]:.{d}f}"}
+
+show(pd.DataFrame([
+    row("Cyber KM median (h)", "cyber_km_median"),
+    row("Infrastructure KM median (h)", "infrastructure_km_median"),
+    row("Third-party KM median (h)", "third_party_km_median"),
+    row("Cyber P(recovered within RTO), %", "cyber_achievement", 1, 100),
+    row("Infrastructure P(recovered within RTO), %", "infrastructure_achievement", 1, 100),
+    row("Third-party P(recovered within RTO), %", "third_party_achievement", 1, 100),
+    row("Cyber KM p95 (h)", "cyber_km_p95", 0),
+    row("Cyber naive p95 (h)", "cyber_naive_p95", 0),
+    row("Cyber naive mean (h)", "cyber_naive_mean"),
+    row("Cyber true mean (h)", "cyber_true_mean"),
+    row("Cyber P(open after 168 h), KM, %", "cyber_s168_km", 1, 100),
+]))
+```
+
+`{python} NOTE` Each row summarises `{python} len(sweep)` independent datasets of `{python} n_total` incidents.
+
+```{python}
+#| include: false
+sw = lambda c, k=1.0: (sweep[c].dropna() * k).quantile([0.025, 0.975])
+```
+
+**How to read the table.** The whole simulation was repeated `{python} len(sweep)` times with different random seeds, each producing a fresh set of `{python} n_total` incidents. Each row is one headline number: the median across repeats and the range (2.5% to 97.5%) containing 95% of the repeats. A narrow range means the number is stable; a wide range means a single run can mislead.
+
+**What the table tells you.** Typical times are stable: the cyber median ranges from `{python} num(sw('cyber_km_median')[0.025], 1)` to `{python} num(sw('cyber_km_median')[0.975], 1)` hours. Tail numbers are not: the cyber 95th percentile ranges from `{python} num(sw('cyber_km_p95')[0.025])` to `{python} num(sw('cyber_km_p95')[0.975])` hours. A tail figure from one dataset is a weak basis for decisions, so quote headline results with a range. The cyber mean behaves the same way, running from `{python} num(sw('cyber_true_mean')[0.025])` to `{python} num(sw('cyber_true_mean')[0.975])` hours.
+

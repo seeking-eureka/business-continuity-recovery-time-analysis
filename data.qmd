@@ -1,0 +1,127 @@
+---
+title: "Data and method"
+subtitle: "Business continuity recovery time analysis: how the incidents are simulated and censored"
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sys
+sys.path.insert(0, "scripts")
+from report_setup import *
+```
+
+## Data and methodology {#sec-data}
+
+### Simulation design
+
+The dataset comprises `{python} n_total` incidents starting between `{python} str(df["start_dt"].dt.date.min())` and `{python} str(df["start_dt"].dt.date.max())`, with a snapshot date of `{python} str(sim.SNAPSHOT_DATE.date())`. The incident mix (`{python} " / ".join(f"{pct(sim.TYPE_WEIGHTS[t])} {LABELS[t].lower()}" for t in TYPES)`) is an assumption; it is not taken from any incident survey.
+
+Each incident has an outage duration and a recovery time. Recovery is measured from incident start to full recovery, and the outage window is capped at the recovery time, so recovery is never shorter than the outage. A Gaussian copula links the two with latent correlation ρ = `{python} f"{sim.COPULA_RHO}"`. That is the correlation of the underlying normal variables, not a rank correlation; the realised Spearman correlation between outage and true recovery is `{python} " / ".join(f"{realised[t]:.2f}" for t in TYPES)` for cyber, infrastructure and third-party after the cap. The copula determines only `outage_hours`, which no analysis on this page uses, so it does not affect the KM, log-rank or RTO results.
+
+```{python}
+#| label: tbl-simulation-params
+#| tbl-cap: "Simulation parameters, generated from the simulator's constants"
+
+show(sim.parameter_table())
+```
+
+**How to read the table.** Each row is one incident type. The columns give the assumed pattern of outage length and recovery time (the Lognormal, Weibull and Gamma entries are standard statistical shapes, with their settings shown), the recovery target in hours, the share of all incidents, and the basis for each setting. Every setting is an assumption chosen by the author, not a measurement.
+
+**What the table tells you.** Cyber recovery is set to have the heaviest tail, infrastructure the shortest typical time, and third-party an extra vendor-notification step. Recovery targets are `{python} ", ".join(f"{RTO[t]:g}" for t in TYPES)` hours for cyber, infrastructure and third-party. Because these settings drive every later result, differences between types are built in, not discovered. Replace them with the firm's own data before drawing operational conclusions.
+
+### Censoring treatment
+
+Each incident has a true recovery time T and a censoring time C. The study observes min(T, C) and records the event (recovery) only if T ≤ C. Two rules apply:
+
+1. **Snapshot truncation (always).** Follow-up cannot run past the snapshot date, so C is at most the time from incident start to the snapshot. Because start dates are uniform over `{python} f"{sim.OBS_HOURS / 24 / 365.25:.1f}"` years, this affects only incidents that start in the last days before the snapshot.
+2. **Loss to follow-up.** In the primary dataset, censoring is non-informative: C is exponentially distributed with a type-specific mean (`{python} ", ".join(f"{LABELS[t].lower()} {sim.LTFU_MEAN_HOURS[t]:g} hours" for t in TYPES)`), independent of T. In the informative scenario, an incident is open when the data are pulled with a probability that rises with its true duration and with P1 severity, and is then cut at a random 20% to 95% of its true duration.
+
+In total `{python} n_cens` of `{python} n_total` incidents are censored in the primary dataset (`{python} ", ".join(f"{LABELS[t].lower()} {int(est.loc[t, 'censored'])}" for t in TYPES)`). The `rto_met` flag is TRUE if recovery was observed within the RTO, FALSE if the observed time exceeds the RTO (recovered late or still open), and missing if the incident was censored before the RTO elapsed, because its outcome is unknown. Reported achievement rates therefore use the Kaplan-Meier estimate 1 − S(RTO).
+
+```{python}
+#| label: tbl-dataset-summary
+#| tbl-cap: "Dataset summary by incident type (Kaplan-Meier based)"
+
+rows = []
+for t in TYPES:
+    e = est.loc[t]
+    a, lo, hi = ACH[t]
+    rows.append({
+        "Incident type": LABELS[t], "N": int(e["n"]), "Censored": int(e["censored"]),
+        "KM median (h)": f"{e['km_median']:.1f}",
+        "KM p95 (h)": num(e["km_p95"], 1),
+        "RTO (h)": f"{RTO[t]:g}",
+        "P(recovered within RTO)": f"{pct(a, 1)} [{pct(lo, 1)}, {pct(hi, 1)}]",
+    })
+show(pd.DataFrame(rows))
+```
+
+`{python} NOTE` KM p95 is "not reached" when the curve never falls to 0.05.
+
+**How to read the table.** Each row is an incident type. "Censored" counts incidents still open when the data were pulled, so their final recovery time is unknown. The median is the middle recovery time. The 95th percentile (p95) is the time within which 95 of 100 incidents recover. The last column is the estimated chance of recovering within the target, with a 95% range in brackets showing statistical uncertainty.
+
+**What the table tells you.** Of `{python} n_total` incidents, `{python} n_cens` were still open when the data were pulled. Chances of meeting the target are `{python} pct(ACH['cyber'][0])` for cyber, `{python} pct(ACH['infrastructure'][0])` for infrastructure and `{python} pct(ACH['third_party'][0])` for third-party, so cyber and infrastructure come close to coin-flip odds. Cyber also has by far the longest tail: its p95 is `{python} hrs(est.loc['cyber', 'km_p95'])`, against `{python} hrs(est.loc['infrastructure', 'km_p95'])` for infrastructure. Typical times and tail risk tell different stories, which is why one average is a poor summary.
+
+## Descriptive analysis
+
+### Recovery time distributions
+
+The kernel density below uses completed recoveries only and is labelled naive. It extends to the largest observed completed recovery time.
+
+```{python}
+#| label: fig-recovery-distributions
+#| fig-cap: "Naive density of completed recovery times by incident type (log scale; censored incidents excluded)"
+#| fig-alt: "Overlaid density curves of completed recovery times for cyber, infrastructure and third-party incidents on a log time axis, with median and RTO markers."
+
+from scipy.stats import gaussian_kde
+
+unc = df[~df["censored"]]
+xmax = unc["recovery_hours"].max()
+x = np.logspace(np.log10(0.5), np.log10(xmax), 600)
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    vals = unc.loc[unc["incident_type"] == t, "recovery_hours"].to_numpy()
+    dens = gaussian_kde(np.log(vals), bw_method=0.45)(np.log(x))
+    fig.add_trace(go.Scatter(x=x, y=dens, fill="tozeroy", mode="lines", name=LABELS[t],
+                             line=dict(color=colour, width=2.5), fillcolor=f"rgba({RGBA[t]},0.20)"))
+    fig.add_vline(x=float(np.median(vals)), line_dash="dot", line_color=colour, line_width=1.5)
+    fig.add_vline(x=RTO[t], line_dash="dash", line_color=colour, line_width=1, opacity=0.45)
+base_layout(fig, hovermode="x unified")
+fig.update_xaxes(type="log", range=[np.log10(0.5), np.log10(xmax)], title="Recovery time (hours)",
+                 tickvals=[1, 2, 4, 8, 16, 24, 48, 72, 168, 500], ticktext=["1", "2", "4", "8", "16", "24", "48", "72", "168", "500"])
+fig.update_yaxes(title="Density (log-scale kernel estimate)", showticklabels=False)
+fig.show()
+```
+
+`{python} NOTE` Dotted lines mark naive medians; dashed lines mark RTOs.
+
+**How to read the plot.** Each coloured curve shows how recovery times are spread for one incident type: a higher curve means more incidents recover around that time. The horizontal axis is hours on a log scale, so each step to the right is a multiple, not a fixed addition. Dotted vertical lines mark the typical (median) time and dashed lines mark the target. Only completed recoveries are shown.
+
+**What the plot tells you.** Infrastructure recoveries bunch at short times, third-party sit in the middle, and cyber spreads over a very wide range with a long right-hand tail. The cyber median is `{python} hrs(est.loc['cyber', 'naive_median'])`, yet some incidents take days. Open incidents are left out, so this picture slightly understates the longest times; the survival curves later correct for that.
+
+### Incident volume over time
+
+```{python}
+#| label: fig-volume-over-time
+#| fig-cap: "Quarterly incident volume by type (flat by design: start dates are drawn uniformly)"
+#| fig-alt: "Stacked bars of incidents per quarter by type; volumes fluctuate without trend."
+
+q = df.assign(quarter=df["start_dt"].dt.to_period("Q").astype(str)).groupby(["quarter", "incident_type"]).size().reset_index(name="n")
+fig = go.Figure()
+for t, colour in PALETTE.items():
+    s = q[q["incident_type"] == t]
+    fig.add_trace(go.Bar(x=s["quarter"], y=s["n"], name=LABELS[t], marker_color=colour))
+base_layout(fig, height=360, barmode="stack")
+fig.update_xaxes(tickangle=-45, showgrid=False)
+fig.update_yaxes(title="Incidents")
+fig.show()
+```
+
+`{python} NOTE` The simulator has no time trend, so this chart is a check on the generator, not a finding.
+
+**How to read the plot.** Each bar is one calendar quarter. Its height is the number of incidents that started in that quarter, and the colours split the bar by incident type. The horizontal axis runs from the first to the last quarter of the observation window, and the vertical axis counts incidents. Because start dates in this study were drawn evenly across the period, the chart is a check on the simulator rather than a result.
+
+**What the plot tells you.** Counts rise and fall from quarter to quarter by chance, with no upward or downward trend; the average is `{python} f"{len(df) / q['quarter'].nunique():.0f}"` incidents per quarter. That is by design, because start dates were drawn evenly across time. The chart therefore confirms the simulator behaves as intended. It says nothing about whether real incident volumes rise or fall.
+

@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.26">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Data and method – Business continuity recovery time analysis</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<link href="./survival.html" rel="next">
+<link href="./index.html" rel="prev">
+<link href="./assets/images/favicon.svg" rel="icon" type="image/svg+xml">
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-f194567e5c6efeb013b28392ff62c8b4.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-fee303ae6e2651b1828198bac5dac9d1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-f194567e5c6efeb013b28392ff62c8b4.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-86b622c4684cd249d533268367812703.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-86b622c4684cd249d533268367812703.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-86b622c4684cd249d533268367812703.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+<script>
+window.PlotlyConfig = {MathJaxConfig: 'local'};
+if (window.MathJax && window.MathJax.Hub && window.MathJax.Hub.Config) {window.MathJax.Hub.Config({SVG: {font: "STIX-Web"}});}
+</script>
+<script type="module">import "https://cdn.plot.ly/plotly-4.1.1.min"</script>
+
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./data.html">Data</a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="./index.html" class="sidebar-logo-link">
+      <img src="./assets/images/logo.svg" alt="Seeking Eureka" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="./assets/images/logo.svg" alt="Seeking Eureka" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Overview</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./data.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Data</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./survival.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Survival</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./findings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Findings</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reproducibility.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reproducibility</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Contents</h2>
+   
+  <ul>
+  <li><a href="#sec-data" id="toc-sec-data" class="nav-link active" data-scroll-target="#sec-data">Data and methodology</a>
+  <ul class="collapse">
+  <li><a href="#simulation-design" id="toc-simulation-design" class="nav-link" data-scroll-target="#simulation-design">Simulation design</a></li>
+  <li><a href="#censoring-treatment" id="toc-censoring-treatment" class="nav-link" data-scroll-target="#censoring-treatment">Censoring treatment</a></li>
+  </ul></li>
+  <li><a href="#descriptive-analysis" id="toc-descriptive-analysis" class="nav-link" data-scroll-target="#descriptive-analysis">Descriptive analysis</a>
+  <ul class="collapse">
+  <li><a href="#recovery-time-distributions" id="toc-recovery-time-distributions" class="nav-link" data-scroll-target="#recovery-time-distributions">Recovery time distributions</a></li>
+  <li><a href="#incident-volume-over-time" id="toc-incident-volume-over-time" class="nav-link" data-scroll-target="#incident-volume-over-time">Incident volume over time</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content column-body" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title">Data and method</h1><button type="button" class="btn code-tools-button dropdown-toggle" id="quarto-code-tools-menu" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi"></i> Code</button><ul class="dropdown-menu dropdown-menu-end" aria-labelelledby="quarto-code-tools-menu"><li><a id="quarto-show-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Show All Code</a></li><li><a id="quarto-hide-all-code" class="dropdown-item" href="javascript:void(0)" role="button">Hide All Code</a></li><li><hr class="dropdown-divider"></li><li><a id="quarto-view-source" class="dropdown-item" href="javascript:void(0)" role="button">View Source</a></li></ul></div></div>
+<p class="subtitle lead">Business continuity recovery time analysis: how the incidents are simulated and censored</p>
+</div>
+
+
+
+<div class="quarto-title-meta column-body">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="sec-data" class="level2">
+<h2 class="anchored" data-anchor-id="sec-data">Data and methodology</h2>
+<section id="simulation-design" class="level3">
+<h3 class="anchored" data-anchor-id="simulation-design">Simulation design</h3>
+<p>The dataset comprises 800 incidents starting between 2020-01-02 and 2024-06-29, with a snapshot date of 2024-06-30. The incident mix (40% cyber / 35% infrastructure / 25% third-party) is an assumption; it is not taken from any incident survey.</p>
+<p>Each incident has an outage duration and a recovery time. Recovery is measured from incident start to full recovery, and the outage window is capped at the recovery time, so recovery is never shorter than the outage. A Gaussian copula links the two with latent correlation ρ = 0.65. That is the correlation of the underlying normal variables, not a rank correlation; the realised Spearman correlation between outage and true recovery is 0.79 / 0.78 / 0.74 for cyber, infrastructure and third-party after the cap. The copula determines only <code>outage_hours</code>, which no analysis on this page uses, so it does not affect the KM, log-rank or RTO results.</p>
+<div class="cell" data-execution_count="2">
+<details class="code-fold">
+<summary>Display code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>show(sim.parameter_table())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-simulation-params" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="2">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-simulation-params-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Simulation parameters, generated from the simulator’s constants
+</figcaption>
+<div aria-describedby="tbl-simulation-params-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output cell-output-display" data-execution_count="2">
+<div id="lxwqpyatce" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>
+#lxwqpyatce table {
+          font-family: var(--gt-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Helvetica Neue', 'Fira Sans', 'Droid Sans', Arial, sans-serif);
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+
+#lxwqpyatce {
+  --_gt-background: var(--gt-table-background-color, var(--gt-color-background, #FFFFFF));
+  --_gt-border: var(--gt-color-border, #D3D3D3);
+  --_gt-border-strong: var(--gt-color-border-strong, #A8A8A8);
+  --_gt-stripe: var(--gt-color-stripe, #F4F4F4);
+  --_gt-text-dark: var(--gt-table-font-color, var(--gt-color-foreground, #333333));
+  --_gt-text-light: var(--gt-table-font-color-light, #FFFFFF);
+  --_gt-font-color-table: var(--_gt-text-dark);
+  --_gt-font-color-heading: var(--_gt-text-dark);
+  --_gt-font-color-column-labels: var(--_gt-text-dark);
+  --_gt-font-color-row-group: var(--_gt-text-dark);
+  --_gt-font-color-stub: var(--_gt-text-dark);
+  --_gt-font-color-stub-row-group: var(--_gt-text-dark);
+  --_gt-font-color-summary-row: var(--_gt-text-dark);
+  --_gt-font-color-grand-summary-row: var(--_gt-text-dark);
+  --_gt-font-color-footnotes: var(--_gt-text-dark);
+  --_gt-font-color-source-notes: var(--_gt-text-dark);
+  --_gt-font-color-row-striping: var(--_gt-text-dark);
+  --gt-table-font-size: 13px;
+}
+
+@supports (color: light-dark(#000, #fff)) {
+  #lxwqpyatce {
+    --_gt-background: light-dark(var(--gt-table-background-color, var(--gt-color-background, #FFFFFF)), var(--gt-table-background-color, var(--gt-color-background, #1E1E1E)));
+    --_gt-border: light-dark(var(--gt-color-border, #D3D3D3), var(--gt-color-border, #4A4A4A));
+    --_gt-border-strong: light-dark(var(--gt-color-border-strong, #A8A8A8), var(--gt-color-border-strong, #6E6E6E));
+    --_gt-stripe: light-dark(var(--gt-color-stripe, #F4F4F4), var(--gt-color-stripe, #2A2A2A));
+    --_gt-text-dark: light-dark(var(--gt-table-font-color, var(--gt-color-foreground, #333333)), var(--gt-table-font-color, #333333));
+    --_gt-text-light: light-dark(var(--gt-table-font-color-light, #FFFFFF), var(--gt-table-font-color-light, var(--gt-color-foreground, #E0E0E0)));
+    --_gt-font-color-table: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-heading: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-column-labels: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-row-group: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-stub: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-stub-row-group: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-summary-row: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-grand-summary-row: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-footnotes: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-source-notes: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-row-striping: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+  }
+}
+
+@layer {
+  body[data-jp-theme-light="false"] #lxwqpyatce,
+  body.vscode-dark #lxwqpyatce,
+  body.vscode-high-contrast:not(.vscode-high-contrast-light) #lxwqpyatce,
+  body.quarto-dark #lxwqpyatce,
+  [data-bs-theme="dark"] #lxwqpyatce,
+  body.dark-theme[data-theme="dark"] #lxwqpyatce {
+    color-scheme: dark;
+  }
+  body[data-jp-theme-light="true"] #lxwqpyatce,
+  body.vscode-light #lxwqpyatce,
+  body.vscode-high-contrast-light #lxwqpyatce,
+  body.quarto-light #lxwqpyatce,
+  [data-bs-theme="light"] #lxwqpyatce,
+  body.light-theme[data-theme="light"] #lxwqpyatce {
+    color-scheme: light;
+  }
+}
+
+@scope (body[data-jp-theme-light="false"], body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light), body.quarto-dark, [data-bs-theme="dark"], body.dark-theme[data-theme="dark"]) {
+  #lxwqpyatce {
+    color-scheme: dark;
+  }
+}
+
+@scope (body[data-jp-theme-light="true"], body.vscode-light, body.vscode-high-contrast-light, body.quarto-light, [data-bs-theme="light"], body.light-theme[data-theme="light"]) {
+  #lxwqpyatce {
+    color-scheme: light;
+  }
+}
+
+#lxwqpyatce thead, #lxwqpyatce tbody, #lxwqpyatce tfoot, #lxwqpyatce tr, #lxwqpyatce td, #lxwqpyatce th { border-style: none; }
+#lxwqpyatce tr { background-color: transparent; }
+#lxwqpyatce p { margin: 0; padding: 0; }
+ #lxwqpyatce .gt_table { display: table; border-collapse: collapse; line-height: normal; margin-left: var(--gt-table-margin-left, auto); margin-right: var(--gt-table-margin-right, auto); color: var(--_gt-font-color-table); font-size: var(--gt-table-font-size, var(--gt-font-size, 16px)); font-weight: var(--gt-table-font-weight, normal); font-style: var(--gt-table-font-style, normal); background-color: var(--_gt-background); width: var(--gt-table-width, auto); border-top-style: var(--gt-table-border-top-style, solid); border-top-width: var(--gt-table-border-top-width, 2px); border-top-color: var(--gt-table-border-top-color, var(--_gt-border-strong)); border-right-style: var(--gt-table-border-right-style, none); border-right-width: var(--gt-table-border-right-width, 2px); border-right-color: var(--gt-table-border-right-color, var(--_gt-border)); border-bottom-style: var(--gt-table-border-bottom-style, solid); border-bottom-width: var(--gt-table-border-bottom-width, 2px); border-bottom-color: var(--gt-table-border-bottom-color, var(--_gt-border-strong)); border-left-style: var(--gt-table-border-left-style, none); border-left-width: var(--gt-table-border-left-width, 2px); border-left-color: var(--gt-table-border-left-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_caption { padding-top: 4px; padding-bottom: 4px; }
+ #lxwqpyatce .gt_title { color: var(--_gt-font-color-heading); font-size: var(--gt-heading-title-font-size, 125%); font-weight: var(--gt-heading-title-font-weight, initial); padding-top: var(--gt-heading-padding, 4px); padding-bottom: var(--gt-heading-padding, 4px); padding-left: var(--gt-heading-padding-horizontal, 5px); padding-right: var(--gt-heading-padding-horizontal, 5px); border-bottom-color: var(--_gt-background); border-bottom-width: 0; }
+ #lxwqpyatce .gt_subtitle { color: var(--_gt-font-color-heading); font-size: var(--gt-heading-subtitle-font-size, 85%); font-weight: var(--gt-heading-subtitle-font-weight, initial); padding-top: calc(var(--gt-heading-padding, 4px) - 1px); padding-bottom: calc(var(--gt-heading-padding, 4px) + 1px); padding-left: var(--gt-heading-padding-horizontal, 5px); padding-right: var(--gt-heading-padding-horizontal, 5px); border-top-color: var(--_gt-background); border-top-width: 0; }
+ #lxwqpyatce .gt_heading { background-color: var(--gt-heading-background-color, var(--_gt-background)); text-align: var(--gt-heading-align, center); border-bottom-color: var(--_gt-background); border-left-style: var(--gt-heading-border-lr-style, none); border-left-width: var(--gt-heading-border-lr-width, 1px); border-left-color: var(--gt-heading-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-heading-border-lr-style, none); border-right-width: var(--gt-heading-border-lr-width, 1px); border-right-color: var(--gt-heading-border-lr-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_bottom_border { border-bottom-style: var(--gt-heading-border-bottom-style, solid); border-bottom-width: var(--gt-heading-border-bottom-width, 2px); border-bottom-color: var(--gt-heading-border-bottom-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_col_headings { border-top-style: var(--gt-column-labels-border-top-style, solid); border-top-width: var(--gt-column-labels-border-top-width, 2px); border-top-color: var(--gt-column-labels-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-column-labels-border-bottom-style, solid); border-bottom-width: var(--gt-column-labels-border-bottom-width, 2px); border-bottom-color: var(--gt-column-labels-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-column-labels-border-lr-style, none); border-left-width: var(--gt-column-labels-border-lr-width, 1px); border-left-color: var(--gt-column-labels-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-column-labels-border-lr-style, none); border-right-width: var(--gt-column-labels-border-lr-width, 1px); border-right-color: var(--gt-column-labels-border-lr-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_col_heading { color: var(--_gt-font-color-column-labels); background-color: var(--gt-column-labels-background-color, var(--_gt-background)); font-size: var(--gt-column-labels-font-size, 100%); font-weight: var(--gt-column-labels-font-weight, normal); text-transform: var(--gt-column-labels-text-transform, inherit); border-left-style: var(--gt-column-labels-vlines-style, none); border-left-width: var(--gt-column-labels-vlines-width, 1px); border-left-color: var(--gt-column-labels-vlines-color, var(--_gt-border)); border-right-style: var(--gt-column-labels-vlines-style, none); border-right-width: var(--gt-column-labels-vlines-width, 1px); border-right-color: var(--gt-column-labels-vlines-color, var(--_gt-border)); vertical-align: bottom; padding-top: var(--gt-column-labels-padding, 5px); padding-bottom: calc(var(--gt-column-labels-padding, 5px) + 1px); padding-left: var(--gt-column-labels-padding-horizontal, 5px); padding-right: var(--gt-column-labels-padding-horizontal, 5px); overflow-x: hidden; }
+ #lxwqpyatce .gt_column_spanner_outer { color: var(--_gt-font-color-column-labels); background-color: var(--gt-column-labels-background-color, var(--_gt-background)); font-size: var(--gt-column-labels-font-size, 100%); font-weight: var(--gt-column-labels-font-weight, normal); text-transform: var(--gt-column-labels-text-transform, inherit); padding-top: 0; padding-bottom: 0; padding-left: 4px; padding-right: 4px; }
+ #lxwqpyatce .gt_column_spanner_outer:first-child { padding-left: 0; }
+ #lxwqpyatce .gt_column_spanner_outer:last-child { padding-right: 0; }
+ #lxwqpyatce .gt_column_spanner { border-bottom-style: var(--gt-column-labels-border-bottom-style, solid); border-bottom-width: var(--gt-column-labels-border-bottom-width, 2px); border-bottom-color: var(--gt-column-labels-border-bottom-color, var(--_gt-border)); vertical-align: bottom; padding-top: var(--gt-column-labels-padding, 5px); padding-bottom: var(--gt-column-labels-padding, 5px); overflow-x: hidden; display: inline-block; width: 100%; }
+ #lxwqpyatce .gt_spanner_row { border-bottom-style: hidden; }
+ #lxwqpyatce .gt_group_heading { padding-top: var(--gt-row-group-padding, 8px); padding-bottom: var(--gt-row-group-padding, 8px); padding-left: var(--gt-row-group-padding-horizontal, 5px); padding-right: var(--gt-row-group-padding-horizontal, 5px); color: var(--_gt-font-color-row-group); background-color: var(--gt-row-group-background-color, var(--_gt-background)); font-size: var(--gt-row-group-font-size, 100%); font-weight: var(--gt-row-group-font-weight, initial); text-transform: var(--gt-row-group-text-transform, inherit); border-top-style: var(--gt-row-group-border-top-style, solid); border-top-width: var(--gt-row-group-border-top-width, 2px); border-top-color: var(--gt-row-group-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-row-group-border-bottom-style, solid); border-bottom-width: var(--gt-row-group-border-bottom-width, 2px); border-bottom-color: var(--gt-row-group-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-row-group-border-left-style, none); border-left-width: var(--gt-row-group-border-left-width, 1px); border-left-color: var(--gt-row-group-border-left-color, var(--_gt-border)); border-right-style: var(--gt-row-group-border-right-style, none); border-right-width: var(--gt-row-group-border-right-width, 1px); border-right-color: var(--gt-row-group-border-right-color, var(--_gt-border)); vertical-align: middle; text-align: left; }
+ #lxwqpyatce .gt_empty_group_heading { padding: 0.5px; color: var(--_gt-font-color-row-group); background-color: var(--gt-row-group-background-color, var(--_gt-background)); font-size: var(--gt-row-group-font-size, 100%); font-weight: var(--gt-row-group-font-weight, initial); border-top-style: var(--gt-row-group-border-top-style, solid); border-top-width: var(--gt-row-group-border-top-width, 2px); border-top-color: var(--gt-row-group-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-row-group-border-bottom-style, solid); border-bottom-width: var(--gt-row-group-border-bottom-width, 2px); border-bottom-color: var(--gt-row-group-border-bottom-color, var(--_gt-border)); vertical-align: middle; }
+ #lxwqpyatce .gt_from_md> :first-child { margin-top: 0; }
+ #lxwqpyatce .gt_from_md> :last-child { margin-bottom: 0; }
+ #lxwqpyatce .gt_row { padding-top: var(--gt-data-row-padding, 8px); padding-bottom: var(--gt-data-row-padding, 8px); padding-left: var(--gt-data-row-padding-horizontal, 5px); padding-right: var(--gt-data-row-padding-horizontal, 5px); margin: 10px; border-top-style: var(--gt-table-body-hlines-style, solid); border-top-width: var(--gt-table-body-hlines-width, 1px); border-top-color: var(--gt-table-body-hlines-color, var(--_gt-border)); border-left-style: var(--gt-table-body-vlines-style, none); border-left-width: var(--gt-table-body-vlines-width, 1px); border-left-color: var(--gt-table-body-vlines-color, var(--_gt-border)); border-right-style: var(--gt-table-body-vlines-style, none); border-right-width: var(--gt-table-body-vlines-width, 1px); border-right-color: var(--gt-table-body-vlines-color, var(--_gt-border)); vertical-align: middle; overflow-x: hidden; }
+ #lxwqpyatce .gt_stub { color: var(--_gt-font-color-stub); background-color: var(--gt-stub-background-color, var(--_gt-background)); font-size: var(--gt-stub-font-size, 100%); font-weight: var(--gt-stub-font-weight, initial); text-transform: var(--gt-stub-text-transform, inherit); border-right-style: var(--gt-stub-border-style, solid); border-right-width: var(--gt-stub-border-width, 2px); border-right-color: var(--gt-stub-border-color, var(--_gt-border)); padding-left: var(--gt-data-row-padding-horizontal, 5px); padding-right: var(--gt-data-row-padding-horizontal, 5px); }
+ #lxwqpyatce .gt_indent_1 { text-indent: var(--gt-stub-indent-length, 5px); }
+ #lxwqpyatce .gt_indent_2 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 2); }
+ #lxwqpyatce .gt_indent_3 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 3); }
+ #lxwqpyatce .gt_indent_4 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 4); }
+ #lxwqpyatce .gt_indent_5 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 5); }
+ #lxwqpyatce .gt_stub_row_group { color: var(--_gt-font-color-stub-row-group); background-color: var(--gt-stub-row-group-background-color, var(--_gt-background)); font-size: var(--gt-stub-row-group-font-size, 100%); font-weight: var(--gt-stub-row-group-font-weight, initial); text-transform: var(--gt-stub-row-group-text-transform, inherit); border-right-style: var(--gt-stub-row-group-border-style, solid); border-right-width: var(--gt-stub-row-group-border-width, 2px); border-right-color: var(--gt-stub-row-group-border-color, var(--_gt-border)); padding-left: var(--gt-row-group-padding-horizontal, 5px); padding-right: var(--gt-row-group-padding-horizontal, 5px); vertical-align: top; }
+ #lxwqpyatce .gt_row_group_first td { border-top-width: var(--gt-row-group-border-top-width, 2px); }
+ #lxwqpyatce .gt_row_group_first th { border-top-width: var(--gt-row-group-border-top-width, 2px); }
+ #lxwqpyatce .gt_striped { color: var(--_gt-font-color-row-striping); background-color: var(--gt-row-striping-background-color, var(--_gt-stripe)); }
+ #lxwqpyatce .gt_table_body { border-top-style: var(--gt-table-body-border-top-style, solid); border-top-width: var(--gt-table-body-border-top-width, 2px); border-top-color: var(--gt-table-body-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-table-body-border-bottom-style, solid); border-bottom-width: var(--gt-table-body-border-bottom-width, 2px); border-bottom-color: var(--gt-table-body-border-bottom-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_summary_row { color: var(--_gt-font-color-summary-row); background-color: var(--gt-summary-row-background-color, var(--_gt-background)); text-transform: var(--gt-summary-row-text-transform, inherit); padding-top: var(--gt-summary-row-padding, 8px); padding-bottom: var(--gt-summary-row-padding, 8px); padding-left: var(--gt-summary-row-padding-horizontal, 5px); padding-right: var(--gt-summary-row-padding-horizontal, 5px); }
+ #lxwqpyatce .gt_first_summary_row { border-top-style: var(--gt-summary-row-border-style, solid); border-top-width: var(--gt-summary-row-border-width, 2px); border-top-color: var(--gt-summary-row-border-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_last_summary_row_top { border-bottom-style: var(--gt-summary-row-border-style, solid); border-bottom-width: var(--gt-summary-row-border-width, 2px); border-bottom-color: var(--gt-summary-row-border-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_grand_summary_row { color: var(--_gt-font-color-grand-summary-row); background-color: var(--gt-grand-summary-row-background-color, var(--_gt-background)); text-transform: var(--gt-grand-summary-row-text-transform, inherit); padding-top: var(--gt-grand-summary-row-padding, 8px); padding-bottom: var(--gt-grand-summary-row-padding, 8px); padding-left: var(--gt-grand-summary-row-padding-horizontal, 5px); padding-right: var(--gt-grand-summary-row-padding-horizontal, 5px); }
+ #lxwqpyatce .gt_first_grand_summary_row_bottom { border-top-style: var(--gt-grand-summary-row-border-style, double); border-top-width: var(--gt-grand-summary-row-border-width, 6px); border-top-color: var(--gt-grand-summary-row-border-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_last_grand_summary_row_top { border-bottom-style: var(--gt-grand-summary-row-border-style, double); border-bottom-width: var(--gt-grand-summary-row-border-width, 6px); border-bottom-color: var(--gt-grand-summary-row-border-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_sourcenotes { color: var(--_gt-font-color-source-notes); background-color: var(--gt-source-notes-background-color, var(--_gt-background)); border-bottom-style: var(--gt-source-notes-border-bottom-style, none); border-bottom-width: var(--gt-source-notes-border-bottom-width, 2px); border-bottom-color: var(--gt-source-notes-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-source-notes-border-lr-style, none); border-left-width: var(--gt-source-notes-border-lr-width, 2px); border-left-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-source-notes-border-lr-style, none); border-right-width: var(--gt-source-notes-border-lr-width, 2px); border-right-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_sourcenote { font-size: var(--gt-source-notes-font-size, 90%); padding-top: var(--gt-source-notes-padding, 4px); padding-bottom: var(--gt-source-notes-padding, 4px); padding-left: var(--gt-source-notes-padding-horizontal, 5px); padding-right: var(--gt-source-notes-padding-horizontal, 5px); text-align: left; }
+ #lxwqpyatce .gt_left { text-align: left; }
+ #lxwqpyatce .gt_center { text-align: center; }
+ #lxwqpyatce .gt_right { text-align: right; font-variant-numeric: tabular-nums; }
+ #lxwqpyatce .gt_font_normal { font-weight: normal; }
+ #lxwqpyatce .gt_font_bold { font-weight: bold; }
+ #lxwqpyatce .gt_font_italic { font-style: italic; }
+ #lxwqpyatce .gt_super { font-size: 65%; }
+ #lxwqpyatce .gt_footnotes { color: var(--_gt-font-color-footnotes); background-color: var(--gt-footnotes-background-color, var(--_gt-background)); border-bottom-style: none; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; }
+ #lxwqpyatce .gt_footnote { margin: 0px; font-size: 90%; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; }
+ #lxwqpyatce .gt_sourcenotes { color: var(--_gt-font-color-source-notes); background-color: var(--gt-source-notes-background-color, var(--_gt-background)); border-bottom-style: var(--gt-source-notes-border-bottom-style, none); border-bottom-width: var(--gt-source-notes-border-bottom-width, 2px); border-bottom-color: var(--gt-source-notes-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-source-notes-border-lr-style, none); border-left-width: var(--gt-source-notes-border-lr-width, 2px); border-left-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-source-notes-border-lr-style, none); border-right-width: var(--gt-source-notes-border-lr-width, 2px); border-right-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); }
+ #lxwqpyatce .gt_sourcenote { font-size: var(--gt-source-notes-font-size, 90%); padding-top: var(--gt-source-notes-padding, 4px); padding-bottom: var(--gt-source-notes-padding, 4px); padding-left: var(--gt-source-notes-padding-horizontal, 5px); padding-right: var(--gt-source-notes-padding-horizontal, 5px); text-align: left; }
+ #lxwqpyatce .gt_footnote_marks { font-size: 75%; vertical-align: 0.4em; position: initial; }
+ #lxwqpyatce .gt_asterisk { font-size: 100%; vertical-align: 0; }
+ #lxwqpyatce .gt_table a { color: inherit; font-weight: inherit; text-decoration: underline; text-underline-position: under; text-underline-offset: auto; }
+
+</style>
+
+<table class="gt_table do-not-create-environment cell caption-top table table-sm table-striped small" data-quarto-bootstrap="false">
+<thead>
+<tr class="gt_col_headings header">
+<th id="Incident-type" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Incident type</th>
+<th id="Outage-distribution-capped-at-recovery" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Outage distribution (capped at recovery)</th>
+<th id="Recovery-distribution" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Recovery distribution</th>
+<th id="RTO-target-h" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">RTO target (h)</th>
+<th id="Share-of-incidents" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Share of incidents</th>
+<th id="Basis" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Basis</th>
+</tr>
+</thead>
+<tbody class="gt_table_body">
+<tr class="odd">
+<td class="gt_row gt_left" headers="Incident-type">Cyber</td>
+<td class="gt_row gt_left" headers="Outage-distribution-capped-at-recovery">Lognormal(μ=2.5, σ=1.2)</td>
+<td class="gt_row gt_left" headers="Recovery-distribution">Lognormal(μ=3.0, σ=1.5)</td>
+<td class="gt_row gt_right" headers="RTO-target-h">24</td>
+<td class="gt_row gt_right" headers="Share-of-incidents">40%</td>
+<td class="gt_row gt_left" headers="Basis">Assumption</td>
+</tr>
+<tr class="even">
+<td class="gt_row gt_left" headers="Incident-type">Infrastructure</td>
+<td class="gt_row gt_left" headers="Outage-distribution-capped-at-recovery">Weibull(k=1.4, scale θ=6.0)</td>
+<td class="gt_row gt_left" headers="Recovery-distribution">Weibull(k=1.6, scale θ=9.0)</td>
+<td class="gt_row gt_right" headers="RTO-target-h">8</td>
+<td class="gt_row gt_right" headers="Share-of-incidents">35%</td>
+<td class="gt_row gt_left" headers="Basis">Assumption</td>
+</tr>
+<tr class="odd">
+<td class="gt_row gt_left" headers="Incident-type">Third-party</td>
+<td class="gt_row gt_left" headers="Outage-distribution-capped-at-recovery">Gamma(α=2.5, scale θ=5.0) + 2 h</td>
+<td class="gt_row gt_left" headers="Recovery-distribution">0.5 h + Gamma(2.0, θ=0.75) notification + Gamma(3.0, θ=6.0) post-notification</td>
+<td class="gt_row gt_right" headers="RTO-target-h">24</td>
+<td class="gt_row gt_right" headers="Share-of-incidents">25%</td>
+<td class="gt_row gt_left" headers="Basis">Assumption</td>
+</tr>
+</tbody>
+</table>
+
+
+</div>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><strong>How to read the table.</strong> Each row is one incident type. The columns give the assumed pattern of outage length and recovery time (the Lognormal, Weibull and Gamma entries are standard statistical shapes, with their settings shown), the recovery target in hours, the share of all incidents, and the basis for each setting. Every setting is an assumption chosen by the author, not a measurement.</p>
+<p><strong>What the table tells you.</strong> Cyber recovery is set to have the heaviest tail, infrastructure the shortest typical time, and third-party an extra vendor-notification step. Recovery targets are 24, 8, 24 hours for cyber, infrastructure and third-party. Because these settings drive every later result, differences between types are built in, not discovered. Replace them with the firm’s own data before drawing operational conclusions.</p>
+</section>
+<section id="censoring-treatment" class="level3">
+<h3 class="anchored" data-anchor-id="censoring-treatment">Censoring treatment</h3>
+<p>Each incident has a true recovery time T and a censoring time C. The study observes min(T, C) and records the event (recovery) only if T ≤ C. Two rules apply:</p>
+<ol type="1">
+<li><strong>Snapshot truncation (always).</strong> Follow-up cannot run past the snapshot date, so C is at most the time from incident start to the snapshot. Because start dates are uniform over 4.5 years, this affects only incidents that start in the last days before the snapshot.</li>
+<li><strong>Loss to follow-up.</strong> In the primary dataset, censoring is non-informative: C is exponentially distributed with a type-specific mean (cyber 700 hours, infrastructure 100 hours, third-party 250 hours), independent of T. In the informative scenario, an incident is open when the data are pulled with a probability that rises with its true duration and with P1 severity, and is then cut at a random 20% to 95% of its true duration.</li>
+</ol>
+<p>In total 61 of 800 incidents are censored in the primary dataset (cyber 18, infrastructure 17, third-party 26). The <code>rto_met</code> flag is TRUE if recovery was observed within the RTO, FALSE if the observed time exceeds the RTO (recovered late or still open), and missing if the incident was censored before the RTO elapsed, because its outcome is unknown. Reported achievement rates therefore use the Kaplan-Meier estimate 1 − S(RTO).</p>
+<div class="cell" data-execution_count="3">
+<details class="code-fold">
+<summary>Display code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> TYPES:</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> est.loc[t]</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    a, lo, hi <span class="op">=</span> ACH[t]</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    rows.append({</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Incident type"</span>: LABELS[t], <span class="st">"N"</span>: <span class="bu">int</span>(e[<span class="st">"n"</span>]), <span class="st">"Censored"</span>: <span class="bu">int</span>(e[<span class="st">"censored"</span>]),</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"KM median (h)"</span>: <span class="ss">f"</span><span class="sc">{</span>e[<span class="st">'km_median'</span>]<span class="sc">:.1f}</span><span class="ss">"</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"KM p95 (h)"</span>: num(e[<span class="st">"km_p95"</span>], <span class="dv">1</span>),</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"RTO (h)"</span>: <span class="ss">f"</span><span class="sc">{</span>RTO[t]<span class="sc">:g}</span><span class="ss">"</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"P(recovered within RTO)"</span>: <span class="ss">f"</span><span class="sc">{</span>pct(a, <span class="dv">1</span>)<span class="sc">}</span><span class="ss"> [</span><span class="sc">{</span>pct(lo, <span class="dv">1</span>)<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>pct(hi, <span class="dv">1</span>)<span class="sc">}</span><span class="ss">]"</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>show(pd.DataFrame(rows))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-dataset-summary" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="3">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dataset-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Dataset summary by incident type (Kaplan-Meier based)
+</figcaption>
+<div aria-describedby="tbl-dataset-summary-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div id="cpuyikfzhn" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>
+#cpuyikfzhn table {
+          font-family: var(--gt-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Helvetica Neue', 'Fira Sans', 'Droid Sans', Arial, sans-serif);
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+
+#cpuyikfzhn {
+  --_gt-background: var(--gt-table-background-color, var(--gt-color-background, #FFFFFF));
+  --_gt-border: var(--gt-color-border, #D3D3D3);
+  --_gt-border-strong: var(--gt-color-border-strong, #A8A8A8);
+  --_gt-stripe: var(--gt-color-stripe, #F4F4F4);
+  --_gt-text-dark: var(--gt-table-font-color, var(--gt-color-foreground, #333333));
+  --_gt-text-light: var(--gt-table-font-color-light, #FFFFFF);
+  --_gt-font-color-table: var(--_gt-text-dark);
+  --_gt-font-color-heading: var(--_gt-text-dark);
+  --_gt-font-color-column-labels: var(--_gt-text-dark);
+  --_gt-font-color-row-group: var(--_gt-text-dark);
+  --_gt-font-color-stub: var(--_gt-text-dark);
+  --_gt-font-color-stub-row-group: var(--_gt-text-dark);
+  --_gt-font-color-summary-row: var(--_gt-text-dark);
+  --_gt-font-color-grand-summary-row: var(--_gt-text-dark);
+  --_gt-font-color-footnotes: var(--_gt-text-dark);
+  --_gt-font-color-source-notes: var(--_gt-text-dark);
+  --_gt-font-color-row-striping: var(--_gt-text-dark);
+  --gt-table-font-size: 13px;
+}
+
+@supports (color: light-dark(#000, #fff)) {
+  #cpuyikfzhn {
+    --_gt-background: light-dark(var(--gt-table-background-color, var(--gt-color-background, #FFFFFF)), var(--gt-table-background-color, var(--gt-color-background, #1E1E1E)));
+    --_gt-border: light-dark(var(--gt-color-border, #D3D3D3), var(--gt-color-border, #4A4A4A));
+    --_gt-border-strong: light-dark(var(--gt-color-border-strong, #A8A8A8), var(--gt-color-border-strong, #6E6E6E));
+    --_gt-stripe: light-dark(var(--gt-color-stripe, #F4F4F4), var(--gt-color-stripe, #2A2A2A));
+    --_gt-text-dark: light-dark(var(--gt-table-font-color, var(--gt-color-foreground, #333333)), var(--gt-table-font-color, #333333));
+    --_gt-text-light: light-dark(var(--gt-table-font-color-light, #FFFFFF), var(--gt-table-font-color-light, var(--gt-color-foreground, #E0E0E0)));
+    --_gt-font-color-table: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-heading: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-column-labels: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-row-group: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-stub: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-stub-row-group: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-summary-row: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-grand-summary-row: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-footnotes: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-source-notes: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+    --_gt-font-color-row-striping: light-dark(var(--_gt-text-dark), var(--_gt-text-light));
+  }
+}
+
+@layer {
+  body[data-jp-theme-light="false"] #cpuyikfzhn,
+  body.vscode-dark #cpuyikfzhn,
+  body.vscode-high-contrast:not(.vscode-high-contrast-light) #cpuyikfzhn,
+  body.quarto-dark #cpuyikfzhn,
+  [data-bs-theme="dark"] #cpuyikfzhn,
+  body.dark-theme[data-theme="dark"] #cpuyikfzhn {
+    color-scheme: dark;
+  }
+  body[data-jp-theme-light="true"] #cpuyikfzhn,
+  body.vscode-light #cpuyikfzhn,
+  body.vscode-high-contrast-light #cpuyikfzhn,
+  body.quarto-light #cpuyikfzhn,
+  [data-bs-theme="light"] #cpuyikfzhn,
+  body.light-theme[data-theme="light"] #cpuyikfzhn {
+    color-scheme: light;
+  }
+}
+
+@scope (body[data-jp-theme-light="false"], body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light), body.quarto-dark, [data-bs-theme="dark"], body.dark-theme[data-theme="dark"]) {
+  #cpuyikfzhn {
+    color-scheme: dark;
+  }
+}
+
+@scope (body[data-jp-theme-light="true"], body.vscode-light, body.vscode-high-contrast-light, body.quarto-light, [data-bs-theme="light"], body.light-theme[data-theme="light"]) {
+  #cpuyikfzhn {
+    color-scheme: light;
+  }
+}
+
+#cpuyikfzhn thead, #cpuyikfzhn tbody, #cpuyikfzhn tfoot, #cpuyikfzhn tr, #cpuyikfzhn td, #cpuyikfzhn th { border-style: none; }
+#cpuyikfzhn tr { background-color: transparent; }
+#cpuyikfzhn p { margin: 0; padding: 0; }
+ #cpuyikfzhn .gt_table { display: table; border-collapse: collapse; line-height: normal; margin-left: var(--gt-table-margin-left, auto); margin-right: var(--gt-table-margin-right, auto); color: var(--_gt-font-color-table); font-size: var(--gt-table-font-size, var(--gt-font-size, 16px)); font-weight: var(--gt-table-font-weight, normal); font-style: var(--gt-table-font-style, normal); background-color: var(--_gt-background); width: var(--gt-table-width, auto); border-top-style: var(--gt-table-border-top-style, solid); border-top-width: var(--gt-table-border-top-width, 2px); border-top-color: var(--gt-table-border-top-color, var(--_gt-border-strong)); border-right-style: var(--gt-table-border-right-style, none); border-right-width: var(--gt-table-border-right-width, 2px); border-right-color: var(--gt-table-border-right-color, var(--_gt-border)); border-bottom-style: var(--gt-table-border-bottom-style, solid); border-bottom-width: var(--gt-table-border-bottom-width, 2px); border-bottom-color: var(--gt-table-border-bottom-color, var(--_gt-border-strong)); border-left-style: var(--gt-table-border-left-style, none); border-left-width: var(--gt-table-border-left-width, 2px); border-left-color: var(--gt-table-border-left-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_caption { padding-top: 4px; padding-bottom: 4px; }
+ #cpuyikfzhn .gt_title { color: var(--_gt-font-color-heading); font-size: var(--gt-heading-title-font-size, 125%); font-weight: var(--gt-heading-title-font-weight, initial); padding-top: var(--gt-heading-padding, 4px); padding-bottom: var(--gt-heading-padding, 4px); padding-left: var(--gt-heading-padding-horizontal, 5px); padding-right: var(--gt-heading-padding-horizontal, 5px); border-bottom-color: var(--_gt-background); border-bottom-width: 0; }
+ #cpuyikfzhn .gt_subtitle { color: var(--_gt-font-color-heading); font-size: var(--gt-heading-subtitle-font-size, 85%); font-weight: var(--gt-heading-subtitle-font-weight, initial); padding-top: calc(var(--gt-heading-padding, 4px) - 1px); padding-bottom: calc(var(--gt-heading-padding, 4px) + 1px); padding-left: var(--gt-heading-padding-horizontal, 5px); padding-right: var(--gt-heading-padding-horizontal, 5px); border-top-color: var(--_gt-background); border-top-width: 0; }
+ #cpuyikfzhn .gt_heading { background-color: var(--gt-heading-background-color, var(--_gt-background)); text-align: var(--gt-heading-align, center); border-bottom-color: var(--_gt-background); border-left-style: var(--gt-heading-border-lr-style, none); border-left-width: var(--gt-heading-border-lr-width, 1px); border-left-color: var(--gt-heading-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-heading-border-lr-style, none); border-right-width: var(--gt-heading-border-lr-width, 1px); border-right-color: var(--gt-heading-border-lr-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_bottom_border { border-bottom-style: var(--gt-heading-border-bottom-style, solid); border-bottom-width: var(--gt-heading-border-bottom-width, 2px); border-bottom-color: var(--gt-heading-border-bottom-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_col_headings { border-top-style: var(--gt-column-labels-border-top-style, solid); border-top-width: var(--gt-column-labels-border-top-width, 2px); border-top-color: var(--gt-column-labels-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-column-labels-border-bottom-style, solid); border-bottom-width: var(--gt-column-labels-border-bottom-width, 2px); border-bottom-color: var(--gt-column-labels-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-column-labels-border-lr-style, none); border-left-width: var(--gt-column-labels-border-lr-width, 1px); border-left-color: var(--gt-column-labels-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-column-labels-border-lr-style, none); border-right-width: var(--gt-column-labels-border-lr-width, 1px); border-right-color: var(--gt-column-labels-border-lr-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_col_heading { color: var(--_gt-font-color-column-labels); background-color: var(--gt-column-labels-background-color, var(--_gt-background)); font-size: var(--gt-column-labels-font-size, 100%); font-weight: var(--gt-column-labels-font-weight, normal); text-transform: var(--gt-column-labels-text-transform, inherit); border-left-style: var(--gt-column-labels-vlines-style, none); border-left-width: var(--gt-column-labels-vlines-width, 1px); border-left-color: var(--gt-column-labels-vlines-color, var(--_gt-border)); border-right-style: var(--gt-column-labels-vlines-style, none); border-right-width: var(--gt-column-labels-vlines-width, 1px); border-right-color: var(--gt-column-labels-vlines-color, var(--_gt-border)); vertical-align: bottom; padding-top: var(--gt-column-labels-padding, 5px); padding-bottom: calc(var(--gt-column-labels-padding, 5px) + 1px); padding-left: var(--gt-column-labels-padding-horizontal, 5px); padding-right: var(--gt-column-labels-padding-horizontal, 5px); overflow-x: hidden; }
+ #cpuyikfzhn .gt_column_spanner_outer { color: var(--_gt-font-color-column-labels); background-color: var(--gt-column-labels-background-color, var(--_gt-background)); font-size: var(--gt-column-labels-font-size, 100%); font-weight: var(--gt-column-labels-font-weight, normal); text-transform: var(--gt-column-labels-text-transform, inherit); padding-top: 0; padding-bottom: 0; padding-left: 4px; padding-right: 4px; }
+ #cpuyikfzhn .gt_column_spanner_outer:first-child { padding-left: 0; }
+ #cpuyikfzhn .gt_column_spanner_outer:last-child { padding-right: 0; }
+ #cpuyikfzhn .gt_column_spanner { border-bottom-style: var(--gt-column-labels-border-bottom-style, solid); border-bottom-width: var(--gt-column-labels-border-bottom-width, 2px); border-bottom-color: var(--gt-column-labels-border-bottom-color, var(--_gt-border)); vertical-align: bottom; padding-top: var(--gt-column-labels-padding, 5px); padding-bottom: var(--gt-column-labels-padding, 5px); overflow-x: hidden; display: inline-block; width: 100%; }
+ #cpuyikfzhn .gt_spanner_row { border-bottom-style: hidden; }
+ #cpuyikfzhn .gt_group_heading { padding-top: var(--gt-row-group-padding, 8px); padding-bottom: var(--gt-row-group-padding, 8px); padding-left: var(--gt-row-group-padding-horizontal, 5px); padding-right: var(--gt-row-group-padding-horizontal, 5px); color: var(--_gt-font-color-row-group); background-color: var(--gt-row-group-background-color, var(--_gt-background)); font-size: var(--gt-row-group-font-size, 100%); font-weight: var(--gt-row-group-font-weight, initial); text-transform: var(--gt-row-group-text-transform, inherit); border-top-style: var(--gt-row-group-border-top-style, solid); border-top-width: var(--gt-row-group-border-top-width, 2px); border-top-color: var(--gt-row-group-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-row-group-border-bottom-style, solid); border-bottom-width: var(--gt-row-group-border-bottom-width, 2px); border-bottom-color: var(--gt-row-group-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-row-group-border-left-style, none); border-left-width: var(--gt-row-group-border-left-width, 1px); border-left-color: var(--gt-row-group-border-left-color, var(--_gt-border)); border-right-style: var(--gt-row-group-border-right-style, none); border-right-width: var(--gt-row-group-border-right-width, 1px); border-right-color: var(--gt-row-group-border-right-color, var(--_gt-border)); vertical-align: middle; text-align: left; }
+ #cpuyikfzhn .gt_empty_group_heading { padding: 0.5px; color: var(--_gt-font-color-row-group); background-color: var(--gt-row-group-background-color, var(--_gt-background)); font-size: var(--gt-row-group-font-size, 100%); font-weight: var(--gt-row-group-font-weight, initial); border-top-style: var(--gt-row-group-border-top-style, solid); border-top-width: var(--gt-row-group-border-top-width, 2px); border-top-color: var(--gt-row-group-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-row-group-border-bottom-style, solid); border-bottom-width: var(--gt-row-group-border-bottom-width, 2px); border-bottom-color: var(--gt-row-group-border-bottom-color, var(--_gt-border)); vertical-align: middle; }
+ #cpuyikfzhn .gt_from_md> :first-child { margin-top: 0; }
+ #cpuyikfzhn .gt_from_md> :last-child { margin-bottom: 0; }
+ #cpuyikfzhn .gt_row { padding-top: var(--gt-data-row-padding, 8px); padding-bottom: var(--gt-data-row-padding, 8px); padding-left: var(--gt-data-row-padding-horizontal, 5px); padding-right: var(--gt-data-row-padding-horizontal, 5px); margin: 10px; border-top-style: var(--gt-table-body-hlines-style, solid); border-top-width: var(--gt-table-body-hlines-width, 1px); border-top-color: var(--gt-table-body-hlines-color, var(--_gt-border)); border-left-style: var(--gt-table-body-vlines-style, none); border-left-width: var(--gt-table-body-vlines-width, 1px); border-left-color: var(--gt-table-body-vlines-color, var(--_gt-border)); border-right-style: var(--gt-table-body-vlines-style, none); border-right-width: var(--gt-table-body-vlines-width, 1px); border-right-color: var(--gt-table-body-vlines-color, var(--_gt-border)); vertical-align: middle; overflow-x: hidden; }
+ #cpuyikfzhn .gt_stub { color: var(--_gt-font-color-stub); background-color: var(--gt-stub-background-color, var(--_gt-background)); font-size: var(--gt-stub-font-size, 100%); font-weight: var(--gt-stub-font-weight, initial); text-transform: var(--gt-stub-text-transform, inherit); border-right-style: var(--gt-stub-border-style, solid); border-right-width: var(--gt-stub-border-width, 2px); border-right-color: var(--gt-stub-border-color, var(--_gt-border)); padding-left: var(--gt-data-row-padding-horizontal, 5px); padding-right: var(--gt-data-row-padding-horizontal, 5px); }
+ #cpuyikfzhn .gt_indent_1 { text-indent: var(--gt-stub-indent-length, 5px); }
+ #cpuyikfzhn .gt_indent_2 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 2); }
+ #cpuyikfzhn .gt_indent_3 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 3); }
+ #cpuyikfzhn .gt_indent_4 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 4); }
+ #cpuyikfzhn .gt_indent_5 { text-indent: calc(var(--gt-stub-indent-length, 5px) * 5); }
+ #cpuyikfzhn .gt_stub_row_group { color: var(--_gt-font-color-stub-row-group); background-color: var(--gt-stub-row-group-background-color, var(--_gt-background)); font-size: var(--gt-stub-row-group-font-size, 100%); font-weight: var(--gt-stub-row-group-font-weight, initial); text-transform: var(--gt-stub-row-group-text-transform, inherit); border-right-style: var(--gt-stub-row-group-border-style, solid); border-right-width: var(--gt-stub-row-group-border-width, 2px); border-right-color: var(--gt-stub-row-group-border-color, var(--_gt-border)); padding-left: var(--gt-row-group-padding-horizontal, 5px); padding-right: var(--gt-row-group-padding-horizontal, 5px); vertical-align: top; }
+ #cpuyikfzhn .gt_row_group_first td { border-top-width: var(--gt-row-group-border-top-width, 2px); }
+ #cpuyikfzhn .gt_row_group_first th { border-top-width: var(--gt-row-group-border-top-width, 2px); }
+ #cpuyikfzhn .gt_striped { color: var(--_gt-font-color-row-striping); background-color: var(--gt-row-striping-background-color, var(--_gt-stripe)); }
+ #cpuyikfzhn .gt_table_body { border-top-style: var(--gt-table-body-border-top-style, solid); border-top-width: var(--gt-table-body-border-top-width, 2px); border-top-color: var(--gt-table-body-border-top-color, var(--_gt-border)); border-bottom-style: var(--gt-table-body-border-bottom-style, solid); border-bottom-width: var(--gt-table-body-border-bottom-width, 2px); border-bottom-color: var(--gt-table-body-border-bottom-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_summary_row { color: var(--_gt-font-color-summary-row); background-color: var(--gt-summary-row-background-color, var(--_gt-background)); text-transform: var(--gt-summary-row-text-transform, inherit); padding-top: var(--gt-summary-row-padding, 8px); padding-bottom: var(--gt-summary-row-padding, 8px); padding-left: var(--gt-summary-row-padding-horizontal, 5px); padding-right: var(--gt-summary-row-padding-horizontal, 5px); }
+ #cpuyikfzhn .gt_first_summary_row { border-top-style: var(--gt-summary-row-border-style, solid); border-top-width: var(--gt-summary-row-border-width, 2px); border-top-color: var(--gt-summary-row-border-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_last_summary_row_top { border-bottom-style: var(--gt-summary-row-border-style, solid); border-bottom-width: var(--gt-summary-row-border-width, 2px); border-bottom-color: var(--gt-summary-row-border-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_grand_summary_row { color: var(--_gt-font-color-grand-summary-row); background-color: var(--gt-grand-summary-row-background-color, var(--_gt-background)); text-transform: var(--gt-grand-summary-row-text-transform, inherit); padding-top: var(--gt-grand-summary-row-padding, 8px); padding-bottom: var(--gt-grand-summary-row-padding, 8px); padding-left: var(--gt-grand-summary-row-padding-horizontal, 5px); padding-right: var(--gt-grand-summary-row-padding-horizontal, 5px); }
+ #cpuyikfzhn .gt_first_grand_summary_row_bottom { border-top-style: var(--gt-grand-summary-row-border-style, double); border-top-width: var(--gt-grand-summary-row-border-width, 6px); border-top-color: var(--gt-grand-summary-row-border-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_last_grand_summary_row_top { border-bottom-style: var(--gt-grand-summary-row-border-style, double); border-bottom-width: var(--gt-grand-summary-row-border-width, 6px); border-bottom-color: var(--gt-grand-summary-row-border-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_sourcenotes { color: var(--_gt-font-color-source-notes); background-color: var(--gt-source-notes-background-color, var(--_gt-background)); border-bottom-style: var(--gt-source-notes-border-bottom-style, none); border-bottom-width: var(--gt-source-notes-border-bottom-width, 2px); border-bottom-color: var(--gt-source-notes-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-source-notes-border-lr-style, none); border-left-width: var(--gt-source-notes-border-lr-width, 2px); border-left-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-source-notes-border-lr-style, none); border-right-width: var(--gt-source-notes-border-lr-width, 2px); border-right-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_sourcenote { font-size: var(--gt-source-notes-font-size, 90%); padding-top: var(--gt-source-notes-padding, 4px); padding-bottom: var(--gt-source-notes-padding, 4px); padding-left: var(--gt-source-notes-padding-horizontal, 5px); padding-right: var(--gt-source-notes-padding-horizontal, 5px); text-align: left; }
+ #cpuyikfzhn .gt_left { text-align: left; }
+ #cpuyikfzhn .gt_center { text-align: center; }
+ #cpuyikfzhn .gt_right { text-align: right; font-variant-numeric: tabular-nums; }
+ #cpuyikfzhn .gt_font_normal { font-weight: normal; }
+ #cpuyikfzhn .gt_font_bold { font-weight: bold; }
+ #cpuyikfzhn .gt_font_italic { font-style: italic; }
+ #cpuyikfzhn .gt_super { font-size: 65%; }
+ #cpuyikfzhn .gt_footnotes { color: var(--_gt-font-color-footnotes); background-color: var(--gt-footnotes-background-color, var(--_gt-background)); border-bottom-style: none; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; }
+ #cpuyikfzhn .gt_footnote { margin: 0px; font-size: 90%; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; }
+ #cpuyikfzhn .gt_sourcenotes { color: var(--_gt-font-color-source-notes); background-color: var(--gt-source-notes-background-color, var(--_gt-background)); border-bottom-style: var(--gt-source-notes-border-bottom-style, none); border-bottom-width: var(--gt-source-notes-border-bottom-width, 2px); border-bottom-color: var(--gt-source-notes-border-bottom-color, var(--_gt-border)); border-left-style: var(--gt-source-notes-border-lr-style, none); border-left-width: var(--gt-source-notes-border-lr-width, 2px); border-left-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); border-right-style: var(--gt-source-notes-border-lr-style, none); border-right-width: var(--gt-source-notes-border-lr-width, 2px); border-right-color: var(--gt-source-notes-border-lr-color, var(--_gt-border)); }
+ #cpuyikfzhn .gt_sourcenote { font-size: var(--gt-source-notes-font-size, 90%); padding-top: var(--gt-source-notes-padding, 4px); padding-bottom: var(--gt-source-notes-padding, 4px); padding-left: var(--gt-source-notes-padding-horizontal, 5px); padding-right: var(--gt-source-notes-padding-horizontal, 5px); text-align: left; }
+ #cpuyikfzhn .gt_footnote_marks { font-size: 75%; vertical-align: 0.4em; position: initial; }
+ #cpuyikfzhn .gt_asterisk { font-size: 100%; vertical-align: 0; }
+ #cpuyikfzhn .gt_table a { color: inherit; font-weight: inherit; text-decoration: underline; text-underline-position: under; text-underline-offset: auto; }
+
+</style>
+
+<table class="gt_table do-not-create-environment cell caption-top table table-sm table-striped small" data-quarto-bootstrap="false">
+<thead>
+<tr class="gt_col_headings header">
+<th id="Incident-type" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Incident type</th>
+<th id="N" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">N</th>
+<th id="Censored" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">Censored</th>
+<th id="KM-median-h" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">KM median (h)</th>
+<th id="KM-p95-h" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">KM p95 (h)</th>
+<th id="RTO-h" class="gt_col_heading gt_columns_bottom_border gt_right" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">RTO (h)</th>
+<th id="P-recovered-within-RTO" class="gt_col_heading gt_columns_bottom_border gt_left" data-quarto-table-cell-role="th" style="font-weight: bold" scope="col">P(recovered within RTO)</th>
+</tr>
+</thead>
+<tbody class="gt_table_body">
+<tr class="odd">
+<td class="gt_row gt_left" headers="Incident-type">Cyber</td>
+<td class="gt_row gt_right" headers="N">320</td>
+<td class="gt_row gt_right" headers="Censored">18</td>
+<td class="gt_row gt_right" headers="KM-median-h">20.9</td>
+<td class="gt_row gt_right" headers="KM-p95-h">161.2</td>
+<td class="gt_row gt_right" headers="RTO-h">24</td>
+<td class="gt_row gt_left" headers="P-recovered-within-RTO">52.2% [46.8%, 57.8%]</td>
+</tr>
+<tr class="even">
+<td class="gt_row gt_left" headers="Incident-type">Infrastructure</td>
+<td class="gt_row gt_right" headers="N">280</td>
+<td class="gt_row gt_right" headers="Censored">17</td>
+<td class="gt_row gt_right" headers="KM-median-h">7.4</td>
+<td class="gt_row gt_right" headers="KM-p95-h">17.8</td>
+<td class="gt_row gt_right" headers="RTO-h">8</td>
+<td class="gt_row gt_left" headers="P-recovered-within-RTO">54.9% [49.1%, 60.9%]</td>
+</tr>
+<tr class="odd">
+<td class="gt_row gt_left" headers="Incident-type">Third-party</td>
+<td class="gt_row gt_right" headers="N">200</td>
+<td class="gt_row gt_right" headers="Censored">26</td>
+<td class="gt_row gt_right" headers="KM-median-h">18.7</td>
+<td class="gt_row gt_right" headers="KM-p95-h">41.5</td>
+<td class="gt_row gt_right" headers="RTO-h">24</td>
+<td class="gt_row gt_left" headers="P-recovered-within-RTO">73.7% [67.1%, 80.0%]</td>
+</tr>
+</tbody>
+</table>
+
+
+</div>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>Sample: 800 simulated incidents, 61 censored (seed 42). KM p95 is “not reached” when the curve never falls to 0.05.</p>
+<p><strong>How to read the table.</strong> Each row is an incident type. “Censored” counts incidents still open when the data were pulled, so their final recovery time is unknown. The median is the middle recovery time. The 95th percentile (p95) is the time within which 95 of 100 incidents recover. The last column is the estimated chance of recovering within the target, with a 95% range in brackets showing statistical uncertainty.</p>
+<p><strong>What the table tells you.</strong> Of 800 incidents, 61 were still open when the data were pulled. Chances of meeting the target are 52% for cyber, 55% for infrastructure and 74% for third-party, so cyber and infrastructure come close to coin-flip odds. Cyber also has by far the longest tail: its p95 is 161 hours, against 18 hours for infrastructure. Typical times and tail risk tell different stories, which is why one average is a poor summary.</p>
+</section>
+</section>
+<section id="descriptive-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="descriptive-analysis">Descriptive analysis</h2>
+<section id="recovery-time-distributions" class="level3">
+<h3 class="anchored" data-anchor-id="recovery-time-distributions">Recovery time distributions</h3>
+<p>The kernel density below uses completed recoveries only and is labelled naive. It extends to the largest observed completed recovery time.</p>
+<div id="cell-fig-recovery-distributions" class="cell" data-execution_count="4">
+<details class="code-fold">
+<summary>Display code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> gaussian_kde</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>unc <span class="op">=</span> df[<span class="op">~</span>df[<span class="st">"censored"</span>]]</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>xmax <span class="op">=</span> unc[<span class="st">"recovery_hours"</span>].<span class="bu">max</span>()</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.logspace(np.log10(<span class="fl">0.5</span>), np.log10(xmax), <span class="dv">600</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> go.Figure()</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t, colour <span class="kw">in</span> PALETTE.items():</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    vals <span class="op">=</span> unc.loc[unc[<span class="st">"incident_type"</span>] <span class="op">==</span> t, <span class="st">"recovery_hours"</span>].to_numpy()</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    dens <span class="op">=</span> gaussian_kde(np.log(vals), bw_method<span class="op">=</span><span class="fl">0.45</span>)(np.log(x))</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    fig.add_trace(go.Scatter(x<span class="op">=</span>x, y<span class="op">=</span>dens, fill<span class="op">=</span><span class="st">"tozeroy"</span>, mode<span class="op">=</span><span class="st">"lines"</span>, name<span class="op">=</span>LABELS[t],</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>                             line<span class="op">=</span><span class="bu">dict</span>(color<span class="op">=</span>colour, width<span class="op">=</span><span class="fl">2.5</span>), fillcolor<span class="op">=</span><span class="ss">f"rgba(</span><span class="sc">{</span>RGBA[t]<span class="sc">}</span><span class="ss">,0.20)"</span>))</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    fig.add_vline(x<span class="op">=</span><span class="bu">float</span>(np.median(vals)), line_dash<span class="op">=</span><span class="st">"dot"</span>, line_color<span class="op">=</span>colour, line_width<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    fig.add_vline(x<span class="op">=</span>RTO[t], line_dash<span class="op">=</span><span class="st">"dash"</span>, line_color<span class="op">=</span>colour, line_width<span class="op">=</span><span class="dv">1</span>, opacity<span class="op">=</span><span class="fl">0.45</span>)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>base_layout(fig, hovermode<span class="op">=</span><span class="st">"x unified"</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>fig.update_xaxes(<span class="bu">type</span><span class="op">=</span><span class="st">"log"</span>, <span class="bu">range</span><span class="op">=</span>[np.log10(<span class="fl">0.5</span>), np.log10(xmax)], title<span class="op">=</span><span class="st">"Recovery time (hours)"</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>                 tickvals<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">24</span>, <span class="dv">48</span>, <span class="dv">72</span>, <span class="dv">168</span>, <span class="dv">500</span>], ticktext<span class="op">=</span>[<span class="st">"1"</span>, <span class="st">"2"</span>, <span class="st">"4"</span>, <span class="st">"8"</span>, <span class="st">"16"</span>, <span class="st">"24"</span>, <span class="st">"48"</span>, <span class="st">"72"</span>, <span class="st">"168"</span>, <span class="st">"500"</span>])</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>fig.update_yaxes(title<span class="op">=</span><span class="st">"Density (log-scale kernel estimate)"</span>, showticklabels<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>fig.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="fig-recovery-distributions" class="cell-output cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-recovery-distributions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div style="height:440px; width:100%;">            <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script><script>if (window.MathJax && window.MathJax.Hub && window.MathJax.Hub.Config) {window.MathJax.Hub.Config({SVG: {font: "STIX-Web"}});}</script>                <script>window.PlotlyConfig = {MathJaxConfig: 'local'};</script>
+        <script charset="utf-8" src="https://cdn.plot.ly/plotly-4.1.1.min.js" integrity="sha256-O24V1F27f8pb0glCkelh3cVHLNiHAJ5gCaVtq2aNch8=" crossorigin="anonymous"></script>                <div id="f6cb878a-a1cf-4711-ac1e-da876a6a6117" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("f6cb878a-a1cf-4711-ac1e-da876a6a6117")) {                    Plotly.newPlot(                        "f6cb878a-a1cf-4711-ac1e-da876a6a6117",                        [{"fill":"tozeroy","fillcolor":"rgba(216,90,48,0.20)","line":{"color":"#D85A30","width":2.5},"mode":"lines","name":"Cyber","x":{"dtype":"f8","bdata":"AAAAAAAA4D+rDQyd2jLgPzmkGNxWZuA\u002fHXfgvnaa4D98DH9NPM\u002fgP+gChZapBOE\u002fg5cMr8A64T9mbc6yg3HhPwyXNsT0qOE\u002fn+J5DBbh4T\u002fwaau76RniPwJn0ghyU+I\u002f6k0AMrGN4j\u002f6LGd8qcjiPwRUcDRdBOM\u002fnEPTrc5A4z9F5axDAH7jP2MNl1j0u+M\u002f8EfAVq364z\u002fC8AOwLTrkP4GYAt53euQ\u002fC7c6Yo675D9srCHGc\u002f3kPz4RPZsqQOU\u002fjlc8e7WD5T8pvRIIF8jlP2KQEexRDeY\u002fZcgC2mhT5j\u002f58UONXprmP+tx4ck14uY\u002fEB6yXPEq5z8GLnMblHTnP7yE5OQgv+c\u002f7FPloJoK6D+PGpFABFfoP4P\u002fXL5gpOg\u002fdYk1HrPy6D9KtZxt\u002fkHpPx5syMNFkuk\u002fF1rBQYzj6T9HJ4IS1TXqP7gTF2sjieo\u002fAPi9inrd6j+Eqwa73TLrP7TR809Qies\u002fjw8cqNXg6z+xqssscTnsPzWTJlImk+w\u002f2tlKl\u002fjt7D+dk3OG60ntPz0sHLUCp+0\u002fDykkxEEF7j9mXfNfrGTuPyOSnkBGxe4\u002ftKEMKhMn7z8QChzsForvPx32yGJV7u8\u002f+N8pO+kp8D\u002fA9rMNSV3wP6DUoSlMkfA\u002fDtzvlfTF8D9M9wtgRPvwPzcT6ps9MfE\u002fMNsYZOJn8T\u002futtbZNJ\u002fxPwULJyU31\u002fE\u002f\u002f7zndOsP8j\u002fM++b+U0nyP31N+f9yg\u002fI\u002fC+MPvEq+8j8ZM09+3fnyP5PcJZktNvM\u002fAtJjZj1z8z+LzlFHD7HzP3QVyaSl7\u002fM\u002fL31L7wIv9D\u002fHxhufKW\u002f0P6xCVjQcsPQ\u002f1sMJN93x9D814lA3bzT1P2aNa83Ud\u002fU\u002fr\u002fDYmRC89T9NqXFFJQH2PwxQgoEVR\u002fY\u002fNFfmB+SN9j\u002fkPSObk9X2P9gZhAYnHvc\u002fvXg1HqFn9z8emmG\u002fBLL3PwgDTdBU\u002ffc\u002fhGxzQJRJ+D8EDqUIxpb4P+NEJCvt5Pg\u002fNZrDsww0+T\u002f0JwS4J4T5P9FeNFdB1fk\u002fzC2Pulwn+j\u002fejFsVfXr6P9RrDKWlzvo\u002fswZhsdkj+z\u002fhoIWMHHr7P0WoNJNx0fs\u002fzkHYLNwp\u002fD+JQKzLX4P8P8CI4Oz\u002f3fw\u002fSuC7GMA5\u002fT+hLb\u002fio5b9P+Amyemu9P0\u002fPXI62ORT\u002fj9cORpkSbT+P8swO0\u002fgFf8\u002fShVhZ614\u002fz8hoGaGtNz\u002fPxn6Mcn8IABAisLqPkBUAED1vOGjJogAQKvG9P2xvABAHbZvWeTxAEBbyiDJvycBQI5bbWZGXgFAN81mUXqVAUDwwt+wXc0BQK2YgbLyBQJAIh\u002fiijs\u002fAkBSnZl1OnkCQAAYWbXxswJA\u002fN8AlGPvAkAXaLdikisDQLZjAHqAaANA1S7UOTCmA0B2gLcJpOQDQGVo01jeIwRALZkNnuFjBEBZ\u002fyBYsKQEQL+mtg1N5gRADO9+TbooBUBPEEuu+msFQLjwJs8QsAVAXUxzV\u002f\u002f0BUA7MAD3yDoGQEDJJ2ZwgQZAq4jpZfjIBkCdngXAYxEHQATMGEe1WgdA+Yy41u+kB0CUnI9TFvAHQHrTeqsrPAhAD2Km1TKJCECpZ6vSLtcIQLnnrawiJglAQx57dxF2CUCjNKhQ\u002fsYJQPVXsV\u002fsGApAXjIZ1t5rCkBAyIjv2L8KQMe67\u002fHdFAtA7vCkLfFqC0B2qIf9FcILQMrvIMdPGgxAaorF+qFzDEDxQLgTEM4MQFGeTJidKQ1AXRsKGk6GDUANus81JeQNQCQS+JMmQw5AMtB96FWjDkC4qCDztgQPQJ3Ain9NZw9AuYx2ZR3LD0DIlGpEFRgQQIaW+mw8SxBAt\u002fnUKgZ\u002fEEC5tLmCdLMQQFAq03+J6BBA4I3KM0ceEUCDiNy2r1QRQK4f7ifFixFASN6hrInDEUD9QG1x\u002f\u002fsRQL1mrqkoNRJAEwbCjwdvEkBSqBllnqkSQGUrUnLv5BJANYtKB\u002f0gE0Bu8zp7yV0TQJQazCxXmxNAbOcugqjZE0BuYTTpvxgUQGLtZdefWBRAAdcdykqZFECHKKBGw9oUQFPRM9oLHRVAYRw8GidgFUDAd1KkF6QVQOSNYB7g6BVAC7K6NoMuFkCHoDqkA3UWQAiUWiZkvBZAF7FQhacEF0CeyCqS0E0XQLly6ibilxdAyIKhJt\u002fiF0AS1o59yi4YQNx9OyGnexhALEaYEHjJGECKmhtUQBgZQJ7J3\u002f0CaBlAEKnBKcO4GUDDmn\u002f9gwoaQLn02KhIXRpAtsytZRSxGkD6KB946gUbQEKXry7OWxtAdStk4sKyG0Ad5+X2ywocQP6Ko9rsYxxAV9TzBim+HEDIJjgAhBkdQIKk\u002f1UBdh1A5bUqo6TTHUA5Ag+OcTIeQI7am8hrkh5Adxh\u002fEJfzHkDZcUov91UfQJBDmfqPuR9A\u002f2kbqjIPIECihyKVPUIgQFnfsbvqdSBAWx5sITyqIECO01rQM98gQHXIAtnTFCFA5Jp4Uh5LIUAZmHVaFYIhQCTabBW7uSFAa6igrhHyIUApHDhYGysiQKoJVUvaZCJAKy8qyFCfIkBOqhEWgdoiQNa0o4NtFiNAwKnNZhhTI0BoU+kchJAjQOyD1AqzziNAY\u002fgInacNJEAciLRHZE0kQKKg0YbrjSRAug9A3j\u002fPJEABHN7ZYxElQF7toQ1aVCVAQ0azFSWYJUCbjoWWx9wlQI4x8jxEIiZA\u002fU5Tvp1oJkD5wZ7Y1q8mQPl8gVLy9yZAJD17+\u002fJAJ0CIlfqr24onQJlTeUWv1SdAzz2ZsnAhKEChLUHnIm4oQByGuuDIuyhAAAjPpWUKKUC8BOdG\u002fFkpQFLxJ96PqilAkFqTjyP8KUB\u002fOyaJuk4qQIu3+AJYoipAZDleP\u002f\u002f2KkAg+AWLs0wrQJjjGz14oytAaPlpt1D7K0ABBHpmQFQsQNzEt8FKrixAU4uTS3MJLUBZOaWRvWUtQKa3zywtwy1AZ9pkwcUhLkAeuEn\u002fioEuQOhzG6KA4i5A4HxUcapEL0C2Q3JADKgvQBW0jfdUBjBA\u002fy+jtEM5MEBOTLBT1GwwQJ0KO9cIoTBAXcUsSOPVMECnfea1ZQsxQHhpVTaSQTFAT8MH5mp4MUDp20Ho8a8xQAFvE2cp6DFA1DttkxMhMkBB4jalsloyQHgFZdsIlTJA97QPfBjQMkDKHInU4wszQNV9dDltSDNAP2\u002fdBreFM0CtaU+gw8MzQF2d7XCVAjRA+ROL6y5CNEA2H8OKkoI0QAEVEtHCwzRAS1ruSMIFNUCGveGEk0g1QJ4hox85jDVAkXowvLXQNUCVHOkFDBY2QPdeqLA+XDZAg5PgeFCjNkC7U7YjROs2QLkkHH8cNDdAEXPuYdx9N0CD5w+shsg3QL0VhkYeFDhAX4aWI6ZgOEAxHeQ+Ia44QNrcjJ2S\u002fDhAGglITv1LOUD1qIRpZJw5QK5piBHL7TlA9eOOcjRAOkCPROnCo5M6QIVZHkMc6DpAQQULPqE9O0C1GAMJNpQ7QBuW8gPe6ztAP11\u002fmZxEPEDqQis\u002fdZ48QI6UdnVr+TxAzgkDyIJVPUD0JLfNvrI9QNYD4igjET5AsqJfh7NwPkAskr2ic9E+QAYiYEBnMz9A6QGoMZKWP0DvWRhU+Po\u002fQAyuvshOMEBANKgJ8MJjQECKDleh2pdAQDmmcOSXzEBA\u002fkiUx\u002fwBQUARaIhfCzhBQFDQsMfFbkFAU7AjIi6mQUBn4b6XRt5BQBl0PVgRF0JAW4FNmpBQQkDqQKabxopCQPNlHqG1xUJAvcLC9l8BQ0BkNO3vxz1DQFHXW+fvekNAe4VIP9q4Q0Bhn4BhifdDQIwgfb\u002f\u002fNkRAqAB70j93REAC4pMbTLhEQJ0O1yMn+kRAlMRifNM8RUD20n2+U4BFQPSHsYuqxEVAovHjjdoJRkABcnJ35k9GQIynTAPRlkZAY6sP9ZzeRkDzpSEZTSdHQE67zUTkcEdAPlBgVmW7R0BJqUM10wZIQJLkHNIwU0hA4k\u002fpJoGgSEDeGxw3x+5IQMFtvA8GPklAjdCDx0COSUAHB\u002f1+et9JQK8\u002fo2C2MUpAwqsBofeESkDtetN+QdlKQFo8JEOXLktA0KZwQfyES0D4yMfXc9xLQCaj7G4BNUxA5Ct4eqiOTECvwPt4bOlMQPUDJPRQRU1ARCrcgFmiTUBTt3G\u002fiQBOQMqsuFvlX05ACywwDXDATkBejCeXLSJPQA3n48ghhU9AqBrGfVDpT0C7o7jOXidQQO7i+I22WlBAZEzyfLGOUEC7rk+iUcNQQBJdLAuZ+FBApaYoy4kuUUBlj378JWVRQJfKFsBvnFFA8fedPWnUUUBWJJqjFA1SQNuOgCd0RlJACLPLBYqAUkAimRGCWLtSQE5tGufh9lJAs173higzU0AWxxm7LnBTQCycauT2rVNAaitia4PsU0A\u002fISDA1itUQLbcg1rza1RAYhBFutusVECDsQxnku5UQJw2jvAZMVVADSah7nR0VUAI9loBprhVQLc+KdGv\u002fVVArT\u002fsDpVDVkCjuRF0WIpWQG4dsML80VZAmxGixYQaV0BFT6JQ82NXQJfXZ0BLrldA+oLCeo\u002f5V0D36rfuwkVYQBqwoJToklhAqxxGbgPhWEDsJQCHFjBZQGXM0\u002fMkgFlA5dyR0zHRWUA5E\u002fZOQCNaQNifxphTdlpAwRH07W7KWkDRpbmVlR9bQKD8veHKdVtApTg0LhLNW0BPhf3hbiVcQNQIy27kflxA30FAUXbZXEBy0hURKDVdQG25PEH9kV1A2\u002fsBgPnvXUDuvzJ3IE9eQGXaQNx1r15AUtBncP0QX0BpTtIAu3NfQHAXwGay119AojXWw3MeYEDdc7oqr1FgQLpyQGeNhWBAuqj0fhC6YEDCgtB9Ou9gQGjQTnYNJWFALXGAgYtbYUBnQyG\u002ftpJhQMNVrVWRymFAAFx2ch0DYkAXaLlJXTxiQDfotBZTdmJAv+q+GwGxYkD+qFuiaexiQJFZVPuOKGNAVUvOfnNlY0CvSWKMGaNjQFtLNIuD4WNAUmwL6rMgZEAANGofrWBkQJcop6lxoWRAgLAFDwTjZEDoQs\u002fdZiVlQD7obKycaGVA+guBGaisZUA5oAHMi\u002fFlQIyUUnNKN2ZA3qBgx+Z9ZkCAZbyIY8VmQG\u002fhtYDDDWdA5z94gQlXZ0Ax\u002fiVmOKFnQDRr9RJT7GdASoFNdVw4aEDyG+ODV4VoQFCK1j5H02hArX\u002fRry4iaUAhYyXqEHJpQHb\u002f6QrxwmlA2ZQcOdIUakAETb+lt2dqQIQT+Yuku2pAMdM1MZwQa0AXGkfloWZrQDQlhQK5vWtAA1Xw7eQVbEC+DFMXKW9sQO78Y\u002fmIyWxAItvoGQglbUD8h9kJqoFtQOykg2Vy321ADpuu1GQ+bkCOFMAKhZ5uQMvp4MbW\u002f25AOIQi1F1ib0Cxt6QJHsZvQCYKXqWNFXBA9FiMw6xIcECLu3ZdbnxwQGjui3fUsHBAORikHOHlcEABKxVelhtxQNCFx1P2UXFAKthKHAOJcUDMR+vcvsBxQKLZxsEr+XFA3B7j\u002fUsyckDCJkPLIWxyQH62\u002fWqvpnJAVMdTJffhckBxTMdJ+x1zQA9BMi++WnNA7P\u002fdM0KYc0Dt5Jq9idZzQMQ52DmXFXRA2268HW1VdEAAoT3mDZZ0QCFtOhh813RA6hKTQLoZdUBE50L0ylx1QLoXetCwoHVAxL+3em7ldUDeUOSgBit2QMBObPl7cXZAYWBbQ9G4dkAVt3dGCQF3QMDMXdMmSndAOXqcwyyUd0D2ZtH5Hd93QPrSxWH9KnhAhryL8M13eEArYpukksV4QMgi8YVOFHlAc7wrpgRkeUCF66oguLR5QARrrhpsBnpAbFd1wyNZekCF9V1U4qx6QPPdBRGrAXtAII9qR4FXe0CzZgpQaK57QMUDBo5jBnxAPhNCb3ZffECfh4lspLl8QGU9sAnxFH1A4Q221V9xfUArUepq9M59QCfRD2+yLX5AuS6Bk52NfkCxulWVue5+QNHDhj0KUX9AQ1sVYZO0f0C3SJhwrAyAQP0VrlWvP4BAguvLXFRzgEB3aUOJnaeAQBkQzOSM3IBAgpWXfyQSgUD6e2ZwZkiBQPHpnNRUf4FA\u002fcNX0PG2gUAQCoKOP++BQIN46kBAKIJA5W1ZIPZhgkBoFqdsY5yCQMLd0WyK14JATSgVb20Tg0CaVADJDlCDQOUFjtdwjYNAsbg7\u002f5XLg0BRoiGsgAqEQE3cClIzSoRAp9yNbLCKhEC\u002fOyV\u002f+suEQDPJSBUUDoVAQ\u002fCGwv9QhUD5bJ4iwJSFQA5TmNlX2YVAf2fik8kehkDtzWkGGGWGQKMKtu5FrIZAvVoEE1b0hkDpYmNCSz2HQFU2z1Qoh4dAnbZNK\u002fDRh0DvTQuwpR2IQIEEeNZLaohAdfJkm+W3iEA3DyIFdgaJQOFfnCMAVolA"},"y":{"dtype":"f8","bdata":"XGFIYpmQkz9HpgAkedGTP4TiS\u002fxmEpQ\u002f\u002feky2GFTlD+o2a0CaZSUPxtQ5yd81ZQ\u002f3ShOWJsWlT9v3nILx1eVP6PWrSIAmZU\u002fowGM60falT93Wf8hoBuWP9T5UPIKXZY\u002fvbHS+oqelj\u002f5H05NI+CWPwuaL3DXIZc\u002f+U9rX6tjlz+KUhuNo6WXP49Y1eHE55c\u002fqlW3vBQqmD\u002fgLirzmGyYPxwTWtBXr5g\u002f9DhkFFjymD\u002fF\u002fjnzoDWZPy2oORM6eZk\u002fDC99iyu9mT\u002fr3t\u002fhfQGaP\u002fKruwg6Rpo\u002fIndfXGmLmj9yrD+gFdGaP9Tl4vtIF5s\u002funiM9w1emz\u002fcDqd4b6WbP7ul8b147Zs\u002fPIZxWzU2nD9i\u002fis2sX+cP1Xaqn\u002f4yZw\u002fNM1OsRcVnT9IKXOHG2GdP+R1ZvwQrp0\u002faJs7QwX8nT\u002fFhXfCBUueP95Cnw4gm54\u002f4sOq5GHsnj+fhWAk2T6fP1OAnsqTkp8\u002fh9OU65\u002fnnz+0W3vWBR+gPxwlE6DySqA\u002fAu4vbp13oD9EsHRcDaWgPxpYpYNJ06A\u002fk6DJ9lgCoT98+1jAQjKhPzvPcd8NY6E\u002fWk0eRcGUoT8QGanRY8ehP6DpA1L8+qE\u002fC0VCfZEvoj9yXiryKWWiP3UQ3jTMm6I\u002f+9WdrH7Toj+ZjKehRwyjP82yMjstRqM\u002fYbaLfTWBoz\u002f2zE9IZr2jP6uuylTF+qM\u002fGGt3NFg5pD8CbqVPJHmkP1ekQuQuuqQ\u002fkI3LBH38pD9B3WGXE0ClP\u002f4pClX3hKU\u002fDv0QySzLpT9zbJdQuBKmP3I\u002fRxqeW6Y\u002fWXEuJuKlpj\u002f2u8FFiPGmP4GnBRyUPqc\u002fjXLdHQmNpz+R+H6S6tynP4KTCpQ7Lqg\u002fzMpFEP+AqD+wd3fJN9WoP\u002fjeY1foKqk\u002fsBhnKBOCqT\u002fP96uCutqpP\u002fB\u002ffYXgNKo\u002fmdOwKoeQqj9aZCVIsO2qPyUQWZFdTKs\u002fCrkNmZCsqz+Uyv3SSg6sP3oInZWNcaw\u002fG+ziG1rWrD\u002fExBuHsTytP8i9veCUpK0\u002f7+I+HAUOrj\u002fkL+kYA3muP2CzqaOP5a4\u002fWsrXeKtTrz8YefFFV8OvP6n1pNVJGrA\u002fc5bTnrBTsD8KG+ZD4I2wP0879gXZyLA\u002fJg6DIpsEsT+zMhDUJkGxPzu2tVJ8frE\u002fuHif1Ju8sT9y5XqOhfuxP5ji0bM5O7I\u002fT\u002fFRd7h7sj\u002feif4KAr2yP3PWTaAW\u002f7I\u002fjgYvaPZBsz\u002f9jPmSoYWzPyC1RFAYyrM\u002ftRWnzloPtD\u002fohF07aVW0P75M2cFDnLQ\u002fdH01i+rjtD\u002frWJO9XSy1P3bxXXuddbU\u002fNzV14qm\u002ftT9EvkALgwq2P\u002fTfqgcpVrY\u002fi4gE4puitj8vrtKb2++2P4MchizoPbc\u002fdJcegMGMtz86Zbp1Z9y3PyFvE97ZLLg\u002fekTreRh+uD8cZ2f4ItC4P1RiX\u002fX4Irk\u002fnkae95l2uT+dOxlvBcu5P7rvHLM6ILo\u002fK8FzADl2uj8Ej4Z3\u002f8y6P5swehqNJLs\u002fZqFLy+B8uz8V++xJ+dW7P8FiZTLVL7w\u002f8RX2+nKKvD8fykby0OW8P1aVmz3tQb0\u002f\u002f5YW18WevT9smAeMWPy9PybWS\u002fuiWr4\u002fCCDAk6K5vj+yc8eSVBm\u002fP3Iq6AK2eb8\u002fGcaBusPavz9qrE4tPR7AP\u002fA47SZrT8A\u002fkTG94+mAwD\u002f6z0Vht7LAP1tsm4DR5MA\u002fsK8XBjYXwT8JISSZ4knBPx61F8TUfME\u002fIfgn9AmwwT\u002fdVm55f+PBP4T8AYcyF8I\u002fRqYmMyBLwj99u5B3RX\u002fCP67lvjGfs8I\u002fOE9pIyrowj8qmwbz4hzDP+GTZizGUcM\u002fdXliQdCGwz\u002fow6KK\u002fbvDP9sWekhK8cM\u002fyxHVo7ImxD+PkD6vMlzEPzHd92fGkcQ\u002fRD4kt2nHxD9bOgdzGP3EP7DVVGDOMsU\u002f4PqSM4doxT+\u002fL4uSPp7FP5WkyxXw08U\u002fG5s2SpcJxj9zFJ+yLz\u002fGP3Slccm0dMY\u002fd0NoAiKqxj\u002f0zkfMct\u002fGP18WppKiFMc\u002f8QC3v6xJxz8iiB++jH7HP4Efzfo9s8c\u002f2iLQ5rvnxz9i3zf5ARzIP\u002f7G7rALUMg\u002fyFuVltSDyD\u002fhYFo+WLfIP9HczkmS6sg\u002f0320aX4dyT9H8cRfGFDJP+jFcABcgsk\u002flnWUNEW0yT\u002fxOiL7z+XJP7lfv2r4Fso\u002f3rpTs7pHyj8WIIofE3jKP2uPQBb+p8o\u002fYADnG3jXyj\u002fVssvTfQbLPywAVAEMNcs\u002fFLYgiR9jyz+AFx1ytZDLP2yxd+bKvcs\u002fx0SENF3qyz\u002fzGYbPaRbMP3UmYlDuQcw\u002fUIM4duhszD9GxuQmVpfMP6LmZG81wcw\u002fjmsmhITqzD8FuTnBQRPNP1Zka6prO80\u002fTJJD6wBjzT+Dc+tWAIrNPy4N+edosM0\u002fuo4hwDnWzT9GjNIncvvNP7iJso0RIM4\u002fH1cJhhdEzj+90hDKg2fOPwi4LjdWis4\u002faDYYzo6szj+QGuCxLc7OP2ho8CYz784\u002fzlHwkZ8Pzz8Mhpd2cy\u002fPP+7kb3avTs8\u002f+KuGT1Rtzz+GQQ7bYovPPw7M8QvcqM8\u002fTs1b7cDFzz8iAjGhEuLPP4bPgF7S\u002fc8\u002f\u002fkT2t4AM0D\u002fmdQOZ0BnQP\u002fOH1ojZJtA\u002f7yUtRZwz0D+HITySGUDQP+dG1jlSTNA\u002fXaeSCkdY0D8uBvPW+GPQP+MRi3Rob9A\u002f9RApu5Z60D\u002fupgCEhIXQP3hS2KgykNA\u002fgUE6A6Ka0D\u002f3E6lr06TQP3Ig2bjHrtA\u002fpcjuvn+40D+OZcJO\u002fMHQPx5NKjU+y9A\u002fC2xLOkbU0D+V5\u002fAgFd3QP6kz66Wr5dA\u002frgF3fwru0D\u002fMZKxcMvbQP7J\u002f9uQj\u002ftA\u002fHQiUt98F0T+34iBrZg3RP2gSKY24FNE\u002fRCzFodYb0T\u002f5eEAjwSLRP1DjyIF4KdE\u002fisooI\u002f0v0T+AxopiTzbRP05iR5BvPNE\u002f0sm88V1C0T+YXTDBGkjRP\u002f0Xui2mTdE\u002f2aY5WwBT0T\u002fFE1ViKVjRP3zOgFAhXdE\u002fVeQQKOhh0T9MKVPgfWbRP3EPsmXiatE\u002f\u002fOPfmRVv0T8TIgpUF3PRPyuGFGHndtE\u002fSYfbg4V60T+X1n118X3RPyCBrOUqgdE\u002fX0sBezGE0T\u002fq2lrTBIfRP0M\u002fPoSkidE\u002fKWg9GxCM0T9yFWIeR47RP3PLnAxJkNE\u002ff1Q3XhWS0T\u002f6WEqFq5PRP4WVNe4KldE\u002fujgaADOW0T\u002fh8FYdI5fRPyA1BaTal9E\u002fbFV37liY0T8O4LZTnZjRPzTtAiinmNE\u002fNeRNvXWY0T+fUbpjCJjRPztoFmpel9E\u002fi8xVHneW0T+WTAnOUZXRP8Is1Mbtk9E\u002fqrXeVkqS0T\u002f6tEXNZpDRP7aohnpCjtE\u002fl1HosNyL0T+Wb9\u002fENInRP7Nwbw1KhtE\u002f2+GG5BuD0T+sdVenqX\u002fRP3d9qbbye9E\u002fMLUqd\u002fZ30T+2SrhRtHPRPw8OpLMrb9E\u002fir\u002f0Dlxq0T9DdaHaRGXRP3IZyJLlX9E\u002fFgffuD1a0T+o0eHTTFTRP+BIeXASTtE\u002f2M8eIY5H0T9RIzt+v0DRP\u002f6vQCamOdE\u002fZJ7BvUEy0T+gvYHvkSrRPyV7hGyWItE\u002fPxgX7E4a0T9dUtcruxHRPy+1tu\u002faCNE\u002fKtH6Aa7\u002f0D9xkjozNPbQP0v2WFpt7NA\u002fNl99VFni0D+pxwkF+NfQP7oVj1VJzdA\u002f49C\u002fNU3C0D\u002f6e2GbA7fQP5LUPIJsq9A\u002feTgN7Ief0D\u002fTcG\u002fgVZPQP+cg0GzWhtA\u002fwxRapAl60D\u002fyqeSf72zQP06K4n2IX9A\u002fqO1QYtRR0D\u002fLlKd200PQP7asyemFNdA\u002f6MX37+sm0D+SB8PCBRjQP\u002fnCAaHTCNA\u002fcw+Lnavyzz98qaUqGdPPPxv9NIbwss8\u002fwrxpVzKSzz9otL1P33DPP52g8Sr4Ts8\u002fZ9wOr30szz8I6WyscAnPP17Ouv3R5c4\u002fU0YMiKLBzj\u002fCoOo645zOP1hCaRCVd84\u002f6Js9DblRzj+EbdpAUCvOP44jjsVbBM4\u002flxOkwNzczT9fWohi1LTNP2AT7uZDjM0\u002fd6D3lCxjzT+Xr2C\u002fjznNP7qqqcRuD80\u002fjzhED8vkzD+kccAVprnMP7hq+loBjsw\u002fQ7JHbt5hzD\u002fnXaTrPjXMPwJD33skCMw\u002frvTE1JDayz\u002fmIUm5hazLP4nurfkEfss\u002fBeOocxBPyz8VEIUSqh\u002fLPxUGQs\u002fT78o\u002fXkGvsI+\u002fyj84sYPL347KPyoBcULGXco\u002f4FAyRkUsyj\u002fgC5YVX\u002frJPyuVgv0VyMk\u002ft4H1WGyVyT\u002fsIP2QZGLJPyQYrBwBL8k\u002fbtwGgUT7yD+f2upQMcfIP38m7yzKksg\u002fwIw+wxFeyD\u002fw7GrPCinIPw3GORq488c\u002fGOZpeRy+xz9RNXLPOojHP3ObOQsWUsc\u002fIwPIJ7Ebxz\u002fzh\u002fArD+XGP0zg9CkzrsY\u002fKxsiPyB3xj\u002fuz2aT2T\u002fGP5zj4lhiCMY\u002f2A1xy73QxT+KSyow75jFPwZ049T5YMU\u002f2yilD+EoxT9CXh4+qPDEP8G9EcVSuMQ\u002fTCi+D+R\u002fxD\u002fuoUKPX0fEPwnz\u002fbnIDsQ\u002fxk7qCiPWwz9wUfUAcp3DP5yqVB65ZMM\u002fQsrX5\u002fsrwz\u002f55zbkPfPCP\u002fS+X5uCusI\u002f8lfAlc2Bwj+nPJBbIknCP+VvGHSEEMI\u002fuIX6ZPfXwT9DNnexfp\u002fBP4rGtNkdZ8E\u002fhZ8FWtguwT9gbS+qsfbAPzAdszytvsA\u002f3Q4Wfs6GwD+BzyzUGE\u002fAPzutZ52PF8A\u002feepCYGzAvz8GUeGzH1K\u002fP5Lk9r0\u002f5L4\u002fZlGd8tJ2vj81OnCw3wm+P0P8SD9snb0\u002fxxcCz34xvT\u002fstEJ2Hca8P5K4UjFOW7w\u002f4tX34Bbxuz9tA1xJfYe7P0yy\u002fRCHHrs\u002fDCOqvzm2uj8lKYK9mk66PyirCVKv57k\u002f5yRCo3yBuT8wa9C0Bxy5P\u002fnqLWdVt7g\u002fX5bldmpTuD\u002fKrNx7S\u002fC3P+CDp+j8jbc\u002feXPqCYMstz+M\u002fcYF4su2P\u002ftHVdsdbLY\u002f8fYpYjoNtj87cuhJO6+1PwOY4RkkUrU\u002fAt6+MPj1tD+82DnEupq0Pxcf4OBuQLQ\u002fVnjjaRfnsz81QfYYt46zP1zsM35QN7M\u002fHIIVAObgsj\u002fT+nHbeYuyP6JOiiMON7I\u002fdg4hwqTjsT9VWJ13P5GxP0\u002fzONvfP7E\u002fel05W4fvsD9QkTM9N6CwPyhFWp7wUbA\u002fqGTWc7QEsD+z\u002fVIWB3GvP+\u002fHMxW92q4\u002fQ05Q44tGrj84chszdLStP6aXiGt2JK0\u002fU1wrqZKWrD+ilWe\u002fyAqsP9zrsDkYgas\u002fT2DZXID5qj8sDG4oAHSqP8JgIViW8Kk\u002fhjBCZUFvqT\u002fjwT6I\u002f++oP6IwM7rOcqg\u002fJlqCtqz3pz+flHj8ln6nP9Bs99CKB6c\u002fgaYpQIWSpj\u002fTuz4fgx+mP6sVLQ6BrqU\u002fMDt6eXs\u002fpT+EMgicbtKkP9hS54BWZ6Q\u002fCMYrBS\u002f+oz9T+8XZ85ajP+pOXYWgMaM\u002fki0sZjDOoj8U\u002fNyznmyiP7sRZ4HmDKI\u002fzBTrvgKvoT9LD4477lKhP6eUUqej+KA\u002f3FfvlB2goD\u002fQk6J7VkmgPwRiA3KR6J8\u002frCqJJd1Bnz9FJxhxhJ6eP2\u002frRYt7\u002fp0\u002f3EJyhbZhnT\u002fTwjBPKcicP2O+pLnHMZw\u002fj8nOeoWemz8YAsswVg6bP+Bm\u002f2QtgZo\u002f+JA5j\u002f72mT\u002fyMrsYvW+ZP4DONF9c65g\u002fSSKut89pmD\u002fp2ltxCuuXP60lYtj\u002fbpc\u002f0cyDOKP1lj\u002f3lL3f536WP\u002f2fzSDBCpY\u002fsqamVSKZlT\u002fE5c7h\u002fimVP4KpqjRKvZQ\u002fsWuyy\u002fdSlD\u002fahJQ0++qTP3l7Qg9IhZM\u002fxwXqD9Ihkz8u3NkAjcCSP3aDUsRsYZI\u002f3z1DVmUEkj8KWfPNaqmRP+wWmF9xUJE\u002f2nTXXW35kD9fGjg7U6SQP1S9fosXUZA\u002fN53yCV7\u002fjz9TiHADHWCPP+O1bAFWxI4\u002fx1XeTfMrjj+81cmA35aNPxuGK4IFBY0\u002fxxnCi1B2jD\u002fHv7kqrOqLP7aVOEEEYos\u002fGTDNB0Xcij9O8b8OW1mKP9fpRz8z2Yk\u002fbvOj3LpbiT\u002fHtxiF3+CIP1FN1DKPaIg\u002fwBC4PLjyhz9EWQlXSX+HP+ejCZQxDoc\u002fVMh2ZGCfhj+\u002fxfOXxTKGP9KuWl1RyIU\u002ffDb4QvRfhT\u002fSV7E2n\u002fmEP\u002fGOE4ZDlYQ\u002fnhFQ3tIyhD9EcSJMP9KDP0ALozt7c4M\u002f9qYFeHkWgz9xnUQrLbuCP8rhuN2JYYI\u002ftj6fdYMJgj8EG4s2DrOBP4ITx8AeXoE\u002fe7ijEKoKgT\u002fwurR9pbiAP\u002f\u002fV\u002fLkGaIA\u002fAcAI0cMYgD\u002fX4fJNppV\u002fP\u002fIY\u002fO5W\u002fH4\u002fZn97qYdlfj8ky2NMJ9F9P6qP4U4lP30\u002fuKzSzXGvfD\u002fWYyCJ\u002fSF8P7zZ\u002fOC5lns\u002f"},"type":"scatter"},{"fill":"tozeroy","fillcolor":"rgba(55,138,221,0.20)","line":{"color":"#378ADD","width":2.5},"mode":"lines","name":"Infrastructure","x":{"dtype":"f8","bdata":"AAAAAAAA4D+rDQyd2jLgPzmkGNxWZuA\u002fHXfgvnaa4D98DH9NPM\u002fgP+gChZapBOE\u002fg5cMr8A64T9mbc6yg3HhPwyXNsT0qOE\u002fn+J5DBbh4T\u002fwaau76RniPwJn0ghyU+I\u002f6k0AMrGN4j\u002f6LGd8qcjiPwRUcDRdBOM\u002fnEPTrc5A4z9F5axDAH7jP2MNl1j0u+M\u002f8EfAVq364z\u002fC8AOwLTrkP4GYAt53euQ\u002fC7c6Yo675D9srCHGc\u002f3kPz4RPZsqQOU\u002fjlc8e7WD5T8pvRIIF8jlP2KQEexRDeY\u002fZcgC2mhT5j\u002f58UONXprmP+tx4ck14uY\u002fEB6yXPEq5z8GLnMblHTnP7yE5OQgv+c\u002f7FPloJoK6D+PGpFABFfoP4P\u002fXL5gpOg\u002fdYk1HrPy6D9KtZxt\u002fkHpPx5syMNFkuk\u002fF1rBQYzj6T9HJ4IS1TXqP7gTF2sjieo\u002fAPi9inrd6j+Eqwa73TLrP7TR809Qies\u002fjw8cqNXg6z+xqssscTnsPzWTJlImk+w\u002f2tlKl\u002fjt7D+dk3OG60ntPz0sHLUCp+0\u002fDykkxEEF7j9mXfNfrGTuPyOSnkBGxe4\u002ftKEMKhMn7z8QChzsForvPx32yGJV7u8\u002f+N8pO+kp8D\u002fA9rMNSV3wP6DUoSlMkfA\u002fDtzvlfTF8D9M9wtgRPvwPzcT6ps9MfE\u002fMNsYZOJn8T\u002futtbZNJ\u002fxPwULJyU31\u002fE\u002f\u002f7zndOsP8j\u002fM++b+U0nyP31N+f9yg\u002fI\u002fC+MPvEq+8j8ZM09+3fnyP5PcJZktNvM\u002fAtJjZj1z8z+LzlFHD7HzP3QVyaSl7\u002fM\u002fL31L7wIv9D\u002fHxhufKW\u002f0P6xCVjQcsPQ\u002f1sMJN93x9D814lA3bzT1P2aNa83Ud\u002fU\u002fr\u002fDYmRC89T9NqXFFJQH2PwxQgoEVR\u002fY\u002fNFfmB+SN9j\u002fkPSObk9X2P9gZhAYnHvc\u002fvXg1HqFn9z8emmG\u002fBLL3PwgDTdBU\u002ffc\u002fhGxzQJRJ+D8EDqUIxpb4P+NEJCvt5Pg\u002fNZrDsww0+T\u002f0JwS4J4T5P9FeNFdB1fk\u002fzC2Pulwn+j\u002fejFsVfXr6P9RrDKWlzvo\u002fswZhsdkj+z\u002fhoIWMHHr7P0WoNJNx0fs\u002fzkHYLNwp\u002fD+JQKzLX4P8P8CI4Oz\u002f3fw\u002fSuC7GMA5\u002fT+hLb\u002fio5b9P+Amyemu9P0\u002fPXI62ORT\u002fj9cORpkSbT+P8swO0\u002fgFf8\u002fShVhZ614\u002fz8hoGaGtNz\u002fPxn6Mcn8IABAisLqPkBUAED1vOGjJogAQKvG9P2xvABAHbZvWeTxAEBbyiDJvycBQI5bbWZGXgFAN81mUXqVAUDwwt+wXc0BQK2YgbLyBQJAIh\u002fiijs\u002fAkBSnZl1OnkCQAAYWbXxswJA\u002fN8AlGPvAkAXaLdikisDQLZjAHqAaANA1S7UOTCmA0B2gLcJpOQDQGVo01jeIwRALZkNnuFjBEBZ\u002fyBYsKQEQL+mtg1N5gRADO9+TbooBUBPEEuu+msFQLjwJs8QsAVAXUxzV\u002f\u002f0BUA7MAD3yDoGQEDJJ2ZwgQZAq4jpZfjIBkCdngXAYxEHQATMGEe1WgdA+Yy41u+kB0CUnI9TFvAHQHrTeqsrPAhAD2Km1TKJCECpZ6vSLtcIQLnnrawiJglAQx57dxF2CUCjNKhQ\u002fsYJQPVXsV\u002fsGApAXjIZ1t5rCkBAyIjv2L8KQMe67\u002fHdFAtA7vCkLfFqC0B2qIf9FcILQMrvIMdPGgxAaorF+qFzDEDxQLgTEM4MQFGeTJidKQ1AXRsKGk6GDUANus81JeQNQCQS+JMmQw5AMtB96FWjDkC4qCDztgQPQJ3Ain9NZw9AuYx2ZR3LD0DIlGpEFRgQQIaW+mw8SxBAt\u002fnUKgZ\u002fEEC5tLmCdLMQQFAq03+J6BBA4I3KM0ceEUCDiNy2r1QRQK4f7ifFixFASN6hrInDEUD9QG1x\u002f\u002fsRQL1mrqkoNRJAEwbCjwdvEkBSqBllnqkSQGUrUnLv5BJANYtKB\u002f0gE0Bu8zp7yV0TQJQazCxXmxNAbOcugqjZE0BuYTTpvxgUQGLtZdefWBRAAdcdykqZFECHKKBGw9oUQFPRM9oLHRVAYRw8GidgFUDAd1KkF6QVQOSNYB7g6BVAC7K6NoMuFkCHoDqkA3UWQAiUWiZkvBZAF7FQhacEF0CeyCqS0E0XQLly6ibilxdAyIKhJt\u002fiF0AS1o59yi4YQNx9OyGnexhALEaYEHjJGECKmhtUQBgZQJ7J3\u002f0CaBlAEKnBKcO4GUDDmn\u002f9gwoaQLn02KhIXRpAtsytZRSxGkD6KB946gUbQEKXry7OWxtAdStk4sKyG0Ad5+X2ywocQP6Ko9rsYxxAV9TzBim+HEDIJjgAhBkdQIKk\u002f1UBdh1A5bUqo6TTHUA5Ag+OcTIeQI7am8hrkh5Adxh\u002fEJfzHkDZcUov91UfQJBDmfqPuR9A\u002f2kbqjIPIECihyKVPUIgQFnfsbvqdSBAWx5sITyqIECO01rQM98gQHXIAtnTFCFA5Jp4Uh5LIUAZmHVaFYIhQCTabBW7uSFAa6igrhHyIUApHDhYGysiQKoJVUvaZCJAKy8qyFCfIkBOqhEWgdoiQNa0o4NtFiNAwKnNZhhTI0BoU+kchJAjQOyD1AqzziNAY\u002fgInacNJEAciLRHZE0kQKKg0YbrjSRAug9A3j\u002fPJEABHN7ZYxElQF7toQ1aVCVAQ0azFSWYJUCbjoWWx9wlQI4x8jxEIiZA\u002fU5Tvp1oJkD5wZ7Y1q8mQPl8gVLy9yZAJD17+\u002fJAJ0CIlfqr24onQJlTeUWv1SdAzz2ZsnAhKEChLUHnIm4oQByGuuDIuyhAAAjPpWUKKUC8BOdG\u002fFkpQFLxJ96PqilAkFqTjyP8KUB\u002fOyaJuk4qQIu3+AJYoipAZDleP\u002f\u002f2KkAg+AWLs0wrQJjjGz14oytAaPlpt1D7K0ABBHpmQFQsQNzEt8FKrixAU4uTS3MJLUBZOaWRvWUtQKa3zywtwy1AZ9pkwcUhLkAeuEn\u002fioEuQOhzG6KA4i5A4HxUcapEL0C2Q3JADKgvQBW0jfdUBjBA\u002fy+jtEM5MEBOTLBT1GwwQJ0KO9cIoTBAXcUsSOPVMECnfea1ZQsxQHhpVTaSQTFAT8MH5mp4MUDp20Ho8a8xQAFvE2cp6DFA1DttkxMhMkBB4jalsloyQHgFZdsIlTJA97QPfBjQMkDKHInU4wszQNV9dDltSDNAP2\u002fdBreFM0CtaU+gw8MzQF2d7XCVAjRA+ROL6y5CNEA2H8OKkoI0QAEVEtHCwzRAS1ruSMIFNUCGveGEk0g1QJ4hox85jDVAkXowvLXQNUCVHOkFDBY2QPdeqLA+XDZAg5PgeFCjNkC7U7YjROs2QLkkHH8cNDdAEXPuYdx9N0CD5w+shsg3QL0VhkYeFDhAX4aWI6ZgOEAxHeQ+Ia44QNrcjJ2S\u002fDhAGglITv1LOUD1qIRpZJw5QK5piBHL7TlA9eOOcjRAOkCPROnCo5M6QIVZHkMc6DpAQQULPqE9O0C1GAMJNpQ7QBuW8gPe6ztAP11\u002fmZxEPEDqQis\u002fdZ48QI6UdnVr+TxAzgkDyIJVPUD0JLfNvrI9QNYD4igjET5AsqJfh7NwPkAskr2ic9E+QAYiYEBnMz9A6QGoMZKWP0DvWRhU+Po\u002fQAyuvshOMEBANKgJ8MJjQECKDleh2pdAQDmmcOSXzEBA\u002fkiUx\u002fwBQUARaIhfCzhBQFDQsMfFbkFAU7AjIi6mQUBn4b6XRt5BQBl0PVgRF0JAW4FNmpBQQkDqQKabxopCQPNlHqG1xUJAvcLC9l8BQ0BkNO3vxz1DQFHXW+fvekNAe4VIP9q4Q0Bhn4BhifdDQIwgfb\u002f\u002fNkRAqAB70j93REAC4pMbTLhEQJ0O1yMn+kRAlMRifNM8RUD20n2+U4BFQPSHsYuqxEVAovHjjdoJRkABcnJ35k9GQIynTAPRlkZAY6sP9ZzeRkDzpSEZTSdHQE67zUTkcEdAPlBgVmW7R0BJqUM10wZIQJLkHNIwU0hA4k\u002fpJoGgSEDeGxw3x+5IQMFtvA8GPklAjdCDx0COSUAHB\u002f1+et9JQK8\u002fo2C2MUpAwqsBofeESkDtetN+QdlKQFo8JEOXLktA0KZwQfyES0D4yMfXc9xLQCaj7G4BNUxA5Ct4eqiOTECvwPt4bOlMQPUDJPRQRU1ARCrcgFmiTUBTt3G\u002fiQBOQMqsuFvlX05ACywwDXDATkBejCeXLSJPQA3n48ghhU9AqBrGfVDpT0C7o7jOXidQQO7i+I22WlBAZEzyfLGOUEC7rk+iUcNQQBJdLAuZ+FBApaYoy4kuUUBlj378JWVRQJfKFsBvnFFA8fedPWnUUUBWJJqjFA1SQNuOgCd0RlJACLPLBYqAUkAimRGCWLtSQE5tGufh9lJAs173higzU0AWxxm7LnBTQCycauT2rVNAaitia4PsU0A\u002fISDA1itUQLbcg1rza1RAYhBFutusVECDsQxnku5UQJw2jvAZMVVADSah7nR0VUAI9loBprhVQLc+KdGv\u002fVVArT\u002fsDpVDVkCjuRF0WIpWQG4dsML80VZAmxGixYQaV0BFT6JQ82NXQJfXZ0BLrldA+oLCeo\u002f5V0D36rfuwkVYQBqwoJToklhAqxxGbgPhWEDsJQCHFjBZQGXM0\u002fMkgFlA5dyR0zHRWUA5E\u002fZOQCNaQNifxphTdlpAwRH07W7KWkDRpbmVlR9bQKD8veHKdVtApTg0LhLNW0BPhf3hbiVcQNQIy27kflxA30FAUXbZXEBy0hURKDVdQG25PEH9kV1A2\u002fsBgPnvXUDuvzJ3IE9eQGXaQNx1r15AUtBncP0QX0BpTtIAu3NfQHAXwGay119AojXWw3MeYEDdc7oqr1FgQLpyQGeNhWBAuqj0fhC6YEDCgtB9Ou9gQGjQTnYNJWFALXGAgYtbYUBnQyG\u002ftpJhQMNVrVWRymFAAFx2ch0DYkAXaLlJXTxiQDfotBZTdmJAv+q+GwGxYkD+qFuiaexiQJFZVPuOKGNAVUvOfnNlY0CvSWKMGaNjQFtLNIuD4WNAUmwL6rMgZEAANGofrWBkQJcop6lxoWRAgLAFDwTjZEDoQs\u002fdZiVlQD7obKycaGVA+guBGaisZUA5oAHMi\u002fFlQIyUUnNKN2ZA3qBgx+Z9ZkCAZbyIY8VmQG\u002fhtYDDDWdA5z94gQlXZ0Ax\u002fiVmOKFnQDRr9RJT7GdASoFNdVw4aEDyG+ODV4VoQFCK1j5H02hArX\u002fRry4iaUAhYyXqEHJpQHb\u002f6QrxwmlA2ZQcOdIUakAETb+lt2dqQIQT+Yuku2pAMdM1MZwQa0AXGkfloWZrQDQlhQK5vWtAA1Xw7eQVbEC+DFMXKW9sQO78Y\u002fmIyWxAItvoGQglbUD8h9kJqoFtQOykg2Vy321ADpuu1GQ+bkCOFMAKhZ5uQMvp4MbW\u002f25AOIQi1F1ib0Cxt6QJHsZvQCYKXqWNFXBA9FiMw6xIcECLu3ZdbnxwQGjui3fUsHBAORikHOHlcEABKxVelhtxQNCFx1P2UXFAKthKHAOJcUDMR+vcvsBxQKLZxsEr+XFA3B7j\u002fUsyckDCJkPLIWxyQH62\u002fWqvpnJAVMdTJffhckBxTMdJ+x1zQA9BMi++WnNA7P\u002fdM0KYc0Dt5Jq9idZzQMQ52DmXFXRA2268HW1VdEAAoT3mDZZ0QCFtOhh813RA6hKTQLoZdUBE50L0ylx1QLoXetCwoHVAxL+3em7ldUDeUOSgBit2QMBObPl7cXZAYWBbQ9G4dkAVt3dGCQF3QMDMXdMmSndAOXqcwyyUd0D2ZtH5Hd93QPrSxWH9KnhAhryL8M13eEArYpukksV4QMgi8YVOFHlAc7wrpgRkeUCF66oguLR5QARrrhpsBnpAbFd1wyNZekCF9V1U4qx6QPPdBRGrAXtAII9qR4FXe0CzZgpQaK57QMUDBo5jBnxAPhNCb3ZffECfh4lspLl8QGU9sAnxFH1A4Q221V9xfUArUepq9M59QCfRD2+yLX5AuS6Bk52NfkCxulWVue5+QNHDhj0KUX9AQ1sVYZO0f0C3SJhwrAyAQP0VrlWvP4BAguvLXFRzgEB3aUOJnaeAQBkQzOSM3IBAgpWXfyQSgUD6e2ZwZkiBQPHpnNRUf4FA\u002fcNX0PG2gUAQCoKOP++BQIN46kBAKIJA5W1ZIPZhgkBoFqdsY5yCQMLd0WyK14JATSgVb20Tg0CaVADJDlCDQOUFjtdwjYNAsbg7\u002f5XLg0BRoiGsgAqEQE3cClIzSoRAp9yNbLCKhEC\u002fOyV\u002f+suEQDPJSBUUDoVAQ\u002fCGwv9QhUD5bJ4iwJSFQA5TmNlX2YVAf2fik8kehkDtzWkGGGWGQKMKtu5FrIZAvVoEE1b0hkDpYmNCSz2HQFU2z1Qoh4dAnbZNK\u002fDRh0DvTQuwpR2IQIEEeNZLaohAdfJkm+W3iEA3DyIFdgaJQOFfnCMAVolA"},"y":{"dtype":"f8","bdata":"NCqhZdQZkj\u002fsO97uaSySP32t1\u002feeQZI\u002fGPbqNrZZkj+4UJZz8XSSP1xG6FiRk5I\u002fyObCStW1kj+GLRA++9uSP6fV\u002fJM\u002fBpM\u002fOaxG+Nw0kz9RX6NCDGiTPyHpPFsEoJM\u002fKCI5Ivrckz+czDpaIB+UP+Siw5WnZpQ\u002f6apYJ76zlD\u002fAWUQUkAaVP9T+zAlHX5U\u002fK4WxVAq+lT9s7rra\u002fiKWP7UCLhZHjpY\u002fMJbmEgMAlz\u002fzfuRsUHiXP3fmEVBK95c\u002fjBALeQl9mD9t9rA2pAmZPzQ2UmwunZk\u002fJcs4lLk3mj\u002fmwm7CVNmaP0erkKcMgps\u002fGbCJk+sxnD8tSBt4+eicP6XSGOs7p50\u002f5YtGKLZsnj9XvNISaTmfP9brM5upBqA\u002fXCzvYzh0oD8ms87SXeWgP6LK4KsVWqE\u002fJasUiFrSoT\u002fJUkfVJU6iP5mnbtZvzaI\u002fYTT+oy9Qoz8sMaQsW9ajP\u002fKWgDbnX6Q\u002fQqX6YMfspD\u002fteVsn7nylP8kTVuRMEKY\u002fBUim1tOmpj8IzPAmckCnPxBvDu8V3ac\u002fWvXrQqx8qD+RrCY7IR+pPwvLiwFgxKk\u002fX++d31Jsqj99q0BP4xarP37qpQ36w6s\u002fyzqUMH9zrD+Znhc+WiWtP4aDqEZy2a0\u002fcPLNAa6Prj8k\u002fjjt80evP3b8JzcVAbA\u002fCBMM+xtfsD94PbKTAb6wPzTck3+5HbE\u002fn91ffzd+sT8YvgOsb9+xP3Z1eo1WQbI\u002fwNo\u002fMuGjsj\u002frIkNHBQezP7JvLzC5arM\u002fjPfdH\u002fTOsz\u002fGMsIwrjO0P5u5HX3gmLQ\u002fCyfHNoX+tD+Jb02+l2S1P4eyP7kUy7U\u002f9q1gJ\u002foxtj8Cpox2R5m2P4\u002fUGJX9ALc\u002fQ010Ah9ptz8ut9Pdr9G3PyhOs\u002fK1Org\u002f9Ev9wjikuD9GIKaOQQ65PyK6k1jbeLk\u002f3ZKp6BLkuT+RHNjK9k+6P5CnE0uXvLo\u002f7LUcbgYquz\u002fe\u002fAnnV5i7PzD0igmhB7w\u002fT7vguPh3vD8hO5JTd+m8P52t55s2XL0\u002ffQxBnVHQvT8JPWKO5EW+P8kR17AMvb4\u002f1lWYLeg1vz819yHvlbC\u002fPzN8mLyaFsA\u002fbQMzX\u002fNVwD\u002fwqgf6ZJbAP7zQMLL\u002f18A\u002f9nW2n9MawT9+z4618F7BP2sPT6lmpME\u002fgcq32kTrwT+EVkk7mjPCP4UYDTZ1fcI\u002fse\u002fAl+PIwj8buJF38hXDP6FMkSCuZMM\u002fA3QT\u002fCG1wz9PyBt9WAfEP\u002f\u002frBA1bW8Q\u002fy0eH+TGxxD+UHENk5AjFPwf27jN4YsU\u002fTn9IB\u002fK9xT9HbeIpVRvGP+Co5oqjesY\u002f6ybgtd3bxj849JvNAj\u002fHPzj0LIkQpMc\u002ft64ZMwMLyD\u002fcWreq1XPIP+MesWeB3sg\u002fKEu2f\u002f5KyT\u002fkMEauQ7nJP+kljF5GKco\u002fIFM6t\u002fqayj\u002fuHk6oUw7LP55kpfpCg8s\u002fgjxIYbn5yz\u002fi5keMpnHMP892ED356sw\u002flywIXJ9lzT9kCFUPhuHNP6wCn9KZXs4\u002fR46jj8bczj+RjG2391vPP0G2A1wY3M8\u002fUFMvpYku0D+8nDuSaW\u002fQP5Dfnj2hsNA\u002f3lkl9CXy0D8ZEI0T7TPRP47K0RbsddE\u002fGuYQohi40T8IL++NaPrRP5HVa\u002fLRPNI\u002fJIYMMUt\u002f0j8Syk\u002f+ysHSP8wSVGpIBNM\u002f0ymj6LpG0z+UNhNXGonTPzwYsANfy9M\u002fLXuhsYEN1D8ZywOde0\u002fUP3\u002fzq31GkdQ\u002fwr7PiNzS1D\u002fkkI5xOBTVP7A0WGhVVdU\u002fXnAxGS+W1T8lH9iowdbVP3KUyrAJF9Y\u002fbxU4OgRX1j\u002fGOuK3rpbWP5MI+f4G1tY\u002f0H39PgsV1z8gQrj4uVPXP7LrU\u002fQRktc\u002f1xasNhLQ1z9kMOT1uQ3YPzteWo0IS9g\u002fH18Mcf2H2D9xhIUgmMTYPyAObhnYANk\u002f9ivVybw82T\u002fWuk+CRXjZP1x1Bmhxs9k\u002fr8TOZj\u002fu2T+3nmkjrijaP3PrA+67Yto\u002fnMYTtWac2j+2kq34q9XaP+VCa76IDts\u002fwHX\u002fhflG2z8hAI0++n7bPy5T2jyGtts\u002fe8d2Mpjt2z\u002fjQOYlKiTcPyfg5Ws1Wtw\u002fcoraobKP3D\u002fY\u002fnepmcTcP\u002ff8rKXh+Nw\u002fULDe+IAs3T\u002fDJ3tEbV\u002fdP\u002fgk6Gmbkd0\u002fzQLRjP\u002fC3T\u002fh3dMWjfPdP1iUi7w2I94\u002ft57xg+5R3j9yORDMpX\u002feP9jc+lVNrN4\u002f7ZoAT9XX3j9trwlcLQLfP7ViD6ZEK98\u002fylib5wlT3z\u002f6iDl7a3nfP1hoxmpXnt8\u002fUFOBf7vB3z9n9clShePfP24tty\u002fRAeA\u002f8Dy3CQAR4D\u002fSrwzxRR\u002fgP+3iM6uZLOA\u002f3NO7EvI44D9TPoYgRkTgPxsC\u002fPSMTuA\u002fQAgo4b1X4D9bN6tv0F\u002fgP997fG28ZuA\u002f83Ro8nls4D8I+URpAXHgP2dczZdLdOA\u002fliwdplF24D+J7b8lDXfgP45LTRh4duA\u002fnCiK9Yx04D+d5QexRnHgP69LPL+gbOA\u002fHX4NGpdm4D9uZs5EJl\u002fgPyESqU9LVuA\u002fv3512gNM4D\u002fsTvwWTkDgPx7cpcooM+A\u002f8QaXT5Mk4D9WDD6VjRTgP29+UiAYA+A\u002fI5KYFGjg3z\u002f5y6wAxrffP0EfhYNOjN8\u002fwrYHPAde3z\u002fGWm3k9izfPz7beUwl+d4\u002fipbrUpvC3j9eVjHeYonePyg9dtSGTd4\u002fpdQTExMP3j+Lg3plFM7dP2vBoHuYit0\u002fmE0J4K1E3T+wfXDtY\u002fzcP0plMMTKsdw\u002fLixrP\u002fNk3D+GXQrq7hXcPzNZofPPxNs\u002fn1hAJalx2z8oqUTWjRzbPwblMeGRxdo\u002fjQGfmMls2j\u002fIFkG8SRLaP2q\u002fHG4nttk\u002fVurlJ3hY2T\u002fB65SwUfnYP5GQNhLKmNg\u002fL+37j\u002fc22D\u002fanI2c8NPXP7kopdDLb9c\u002fwVvu4Z8K1z9rYDGag6TWP6+sxc6NPdY\u002fovhMWNXV1T\u002fcxLQKcW3VP3xTfK13BNU\u002fO2g89P+a1D+krG13IDHUP7Izaq3vxtM\u002fdE6m44Nc0z9cshw48\u002fHSPxHV6ZJTh9I\u002fGmESoLoc0j8JuHDJPbLRP4ihxTDyR9E\u002ffoXoqezd0D823xO1QXTQPxb9SnkFC9A\u002fkCatfZdEzz8KUqzTT3TOP1DryelZpc0\u002fH7Wi19rXzD8uhs3M9gvMPzmwlAbRQcs\u002frC\u002fXxYt5yj8ODRVFSLPJP2Cdq64m78g\u002flYBHE0YtyD+IZZNgxG3HPx+rK1i+sMY\u002fxe7fhk\u002f2xT+wcEw8kj7FP4b01YKficQ\u002fm1gTGI\u002fXwz\u002fMkLBldyjDPzX41nptfMI\u002fiA8nBoXTwT8jr09Q0C3BPz+ATjdgi8A\u002fqVzKVIjYvz9UdZxNFKG+P1tNd2p9cL0\u002fyqdR0NlGvD8O9w+2PCS7P2sGpWS2CLo\u002fyHQEOVT0uD9kbvCnIOe3P7pBqUMj4bY\u002f8nOCw2DitT94510N2+q0P2qGCkGR+rM\u002fdLeAxX8Rsz8LuvNXoC+yP8LoqxzqVLE\u002f4dOasVGBsD8oai6FkmmvP5DkVz6B3q0\u002fh37Fo0phrD9AAuFxxfGqPym3TkDEj6k\u002fTKYguBU7qD8KbhnMhPOmPwAdvPLYuKU\u002fATDkYdaKpD9+B59LPmmjPwv4\u002fhvPU6I\u002ffneft0RKoT+l4ZG6WEygPzir1W6Fs54\u002fSX9S7HDknD\u002f2dWNl3CqbP0MiNrUthpk\u002fClAWlMj1lz8KV80OD3mWP5g4MvthD5U\u002fbER9aSG4kz9mAvoRrXKSP8ugur5kPpE\u002fMBL5sKgakD82ebYDtA2OPwcksvy1BIw\u002fpfUZ\u002fB4Zij9pLIFpukmIP5rOIv1XlYY\u002fB+YkTcz6hD+2GrJP8XiDP5US2NGmDoI\u002fLjgq49K6gD+E8HFsxPh+PxEi+uuQpHw\u002fLTvKIAF3ej\u002ftGYLsGW54P\u002fUop6Hvh3Y\u002fquO5WqbCdD8+t\u002fg9chxzP665nK6Xk3E\u002fc\u002ftrbGsmcD9eQBRFpaZtP\u002fjr9MyFMWs\u002fdf+dUITqaD871gsqzc5mPz6PNdis22Q\u002fNFylko8OYz+O6JTHAGVhP5ylMA1VuV8\u002fqGK2s6nmXD97DNIfyk1aP2eJ2++56lc\u002f2JKXJLS5VT\u002f6lqZuKbdTP2EmqGu+31E\u002fVe5a1kkwUD92UKpZpUtNPxNlhp8ce0o\u002fH8bUOr3pRz+34voVoJJFP2w2PX0vcUM\u002ftYl0WCOBQT9sC8\u002fc+nw\u002fP4v6tWoLSzw\u002fo5kYaI1lOT+cSdnrE8Y2P20MNSqpZjQ\u002fQjeBuMdBMj96hl0EVFIwP+6kzwIsJy0\u002fErrVH2YCKj8J+e08UC4nP4jrow+IoyQ\u002flstmXERbIj92H6moSk8gP1GM1dHK8xw\u002fRDxzVLWrGT8vsx9sxrwWP\u002flqx11EHhQ\u002fvFB0RjrIET\u002f68HFS0mYPPyxvu71zsgs\u002f6H5LwV9nCD8K2\u002fDNuXoFPxixlqiq4gI\u002fx+ikyEqWAD+UvetcHBv9Pji+JUJjgvk+8LBshFJV9j6mwwTPIIjzPqvE0E81EPE+x3WfMRjI7T5lzS1OOfbpPoZPg92Em+Y+Ek8\u002fmE6q4z47uKx2XxbhPnPOweKiqd0+DjO8s9y32T5JAmYoI0bWPosJ8\u002fkYRdM+ObYdkxqn0D6ThYDLIMDMPq9mqvaKysg+htZB1oNaxT7ZL3jLUV\u002fCPpnhWypolL8+KBJGA1ccuz5DY5lFkT+3PmLVhRT+6bM+7q6xNPoJsT5cneUIICCtPrQMIgtu3ag+R7Q1hjQ0pT48iy3YyQ+iPgcPSSVSvJ4+GkH4BEEfmj6YsbmiEi2WPj+06akOzpI+5tbY0kDbjz7dPMOI5POKPo0Xacgpx4Y+ZZ3b0mE6gz61QMTugzaAPo+qg0xoT3s+RMkHoLH5dj7Z5Axwek5zPvQQw89\u002fNHA+5yWC2Swsaz7lmBipW8FmPvoxCXTHCGM+vBFlP5XOXz4BxlkMdItaPvSXFEasIFY+GGu9jZ5sUj5YHxm+aaVOPkv3Y6dSdUk+6pc6g8wfRT7Wdbva+IFBPhpRILux\u002fDw+LczN\u002fwL4Nz7R\u002f\u002fP52MszPnUJarfEVDA+EfDYQejpKj59XwwXrSYmPvv1L97CNSI+c2eRFcPnHT7IZ2Sx\u002fIYYPvX8U6zJFxQ+3zO\u002fteVwED4yaKV7yd8KPuS3y1cz8AU+xWhdNlHjAT6A9pKi+CL9PSUbyxmZs\u002fc9vVwaT\u002fdB8z13B9U310HvPZusZntCVuk93enltoqD5D0RUXjU2ZbgPdL3JlGjzNo9e1HHRgSf1T2DQQ34QWzRPfCzi0nhC8w99PaEjg2Mxj3v7Ho9xxrCPZ+f0shYCr09zVF\u002fjGhDtz2WjdpoBZ2yPcEp7UYYwK09JC+Pi02\u002fpz1Kqd9+1+6iPaGrPpxJJ549JpnBibj7lz3D3srMjw2TPVxHOaSBPI498pVHg6D2hz3K8u8kHfiCPVVi+Erw\u002fn09vNo9fBSwdz3z52J+Gq9yPYnlIlltcG09D3wjCTwqZz3FYOO6xzRiPUWyketglVw9nz4YNDtpVj3Mxp0K7IxRPar7YDuJdEs93qyXwPtyRT0UIwcQpLxAPbgEeuyhFjo9PdTPw99OND2Jnji8PpQvPeB+r0XzhSg9oI6oHWMFIz37fB8bpHgdPbA0D0vRzRY9uj+VcbKfET1fwjaxPzULPSmsEY8T+gQ9LyqjuD4nAD17ZLDIDNn4PEZdcaSOFvM8AizqxahK7TzprIU0mHLmPKFpp3CXLuE80y92k3hF2jxFtrKEcA\u002fUPMaSW6Mumc48BMu5C9dOxzxEk+sLsLvBPHlJXoZs87o8kJxrf4t0tDwBXSoRSwOvPLD+50Y8e6c8kRqHx+fBoTxuMHU1O9OaPDsoFTuwPJQ8w\u002f8MBz5\u002fjjxi07tCmfOGPB9bNY6GQIE8waPvdobneTxvd9y3rGxzPIhFcVuHGG08ewjpC8rDZTz9U5LW3UJgPJmGv2fkRFg8+HzmLZ0WUjztHEqFPu5KPMsu9CT+BUQ8\u002ff\u002fRlEq9PTxD0S\u002f25Q42PFqFDlVQVzA8kPLNa50uKDxpSe\u002fZ\u002fN4hPL5vhhfPYRo8MdVczxdzEzy6moBjiaQMPPtZM5OhEAU82y2jy0Ty\u002fjsEhELYM7T2O8lXGDj3ovA7CIoarwpa6Dv\u002fWsKH+8zhO+dZm6YQ\u002ftk7nHEOJzP00jv4Wmjk7ZvLOzFypgV5FcQ7B8c5+BkvvTv7996rjC21O0KFLBDwsq47qv19PSE5pjtryn6MYhGgO5GUXKjtNJc78pBxnv+8kDskG3qTvR2IO8rU2w8XWoE7OePCloLweDt+9EWUkeZxO043nDtlqmk7G0gvkIRgYjunz8tC1UhaO24TKjY9xlI7X8HjrZjJSjuBUNaXShZDOwzxGxHZKjs7J05uV4ZPMzsvUE2+LmsrO6ZNoLAbcSM7Ji83aqmJGzt4p5CcjHoTO464tAHWhQs7"},"type":"scatter"},{"fill":"tozeroy","fillcolor":"rgba(29,158,117,0.20)","line":{"color":"#1D9E75","width":2.5},"mode":"lines","name":"Third-party","x":{"dtype":"f8","bdata":"AAAAAAAA4D+rDQyd2jLgPzmkGNxWZuA\u002fHXfgvnaa4D98DH9NPM\u002fgP+gChZapBOE\u002fg5cMr8A64T9mbc6yg3HhPwyXNsT0qOE\u002fn+J5DBbh4T\u002fwaau76RniPwJn0ghyU+I\u002f6k0AMrGN4j\u002f6LGd8qcjiPwRUcDRdBOM\u002fnEPTrc5A4z9F5axDAH7jP2MNl1j0u+M\u002f8EfAVq364z\u002fC8AOwLTrkP4GYAt53euQ\u002fC7c6Yo675D9srCHGc\u002f3kPz4RPZsqQOU\u002fjlc8e7WD5T8pvRIIF8jlP2KQEexRDeY\u002fZcgC2mhT5j\u002f58UONXprmP+tx4ck14uY\u002fEB6yXPEq5z8GLnMblHTnP7yE5OQgv+c\u002f7FPloJoK6D+PGpFABFfoP4P\u002fXL5gpOg\u002fdYk1HrPy6D9KtZxt\u002fkHpPx5syMNFkuk\u002fF1rBQYzj6T9HJ4IS1TXqP7gTF2sjieo\u002fAPi9inrd6j+Eqwa73TLrP7TR809Qies\u002fjw8cqNXg6z+xqssscTnsPzWTJlImk+w\u002f2tlKl\u002fjt7D+dk3OG60ntPz0sHLUCp+0\u002fDykkxEEF7j9mXfNfrGTuPyOSnkBGxe4\u002ftKEMKhMn7z8QChzsForvPx32yGJV7u8\u002f+N8pO+kp8D\u002fA9rMNSV3wP6DUoSlMkfA\u002fDtzvlfTF8D9M9wtgRPvwPzcT6ps9MfE\u002fMNsYZOJn8T\u002futtbZNJ\u002fxPwULJyU31\u002fE\u002f\u002f7zndOsP8j\u002fM++b+U0nyP31N+f9yg\u002fI\u002fC+MPvEq+8j8ZM09+3fnyP5PcJZktNvM\u002fAtJjZj1z8z+LzlFHD7HzP3QVyaSl7\u002fM\u002fL31L7wIv9D\u002fHxhufKW\u002f0P6xCVjQcsPQ\u002f1sMJN93x9D814lA3bzT1P2aNa83Ud\u002fU\u002fr\u002fDYmRC89T9NqXFFJQH2PwxQgoEVR\u002fY\u002fNFfmB+SN9j\u002fkPSObk9X2P9gZhAYnHvc\u002fvXg1HqFn9z8emmG\u002fBLL3PwgDTdBU\u002ffc\u002fhGxzQJRJ+D8EDqUIxpb4P+NEJCvt5Pg\u002fNZrDsww0+T\u002f0JwS4J4T5P9FeNFdB1fk\u002fzC2Pulwn+j\u002fejFsVfXr6P9RrDKWlzvo\u002fswZhsdkj+z\u002fhoIWMHHr7P0WoNJNx0fs\u002fzkHYLNwp\u002fD+JQKzLX4P8P8CI4Oz\u002f3fw\u002fSuC7GMA5\u002fT+hLb\u002fio5b9P+Amyemu9P0\u002fPXI62ORT\u002fj9cORpkSbT+P8swO0\u002fgFf8\u002fShVhZ614\u002fz8hoGaGtNz\u002fPxn6Mcn8IABAisLqPkBUAED1vOGjJogAQKvG9P2xvABAHbZvWeTxAEBbyiDJvycBQI5bbWZGXgFAN81mUXqVAUDwwt+wXc0BQK2YgbLyBQJAIh\u002fiijs\u002fAkBSnZl1OnkCQAAYWbXxswJA\u002fN8AlGPvAkAXaLdikisDQLZjAHqAaANA1S7UOTCmA0B2gLcJpOQDQGVo01jeIwRALZkNnuFjBEBZ\u002fyBYsKQEQL+mtg1N5gRADO9+TbooBUBPEEuu+msFQLjwJs8QsAVAXUxzV\u002f\u002f0BUA7MAD3yDoGQEDJJ2ZwgQZAq4jpZfjIBkCdngXAYxEHQATMGEe1WgdA+Yy41u+kB0CUnI9TFvAHQHrTeqsrPAhAD2Km1TKJCECpZ6vSLtcIQLnnrawiJglAQx57dxF2CUCjNKhQ\u002fsYJQPVXsV\u002fsGApAXjIZ1t5rCkBAyIjv2L8KQMe67\u002fHdFAtA7vCkLfFqC0B2qIf9FcILQMrvIMdPGgxAaorF+qFzDEDxQLgTEM4MQFGeTJidKQ1AXRsKGk6GDUANus81JeQNQCQS+JMmQw5AMtB96FWjDkC4qCDztgQPQJ3Ain9NZw9AuYx2ZR3LD0DIlGpEFRgQQIaW+mw8SxBAt\u002fnUKgZ\u002fEEC5tLmCdLMQQFAq03+J6BBA4I3KM0ceEUCDiNy2r1QRQK4f7ifFixFASN6hrInDEUD9QG1x\u002f\u002fsRQL1mrqkoNRJAEwbCjwdvEkBSqBllnqkSQGUrUnLv5BJANYtKB\u002f0gE0Bu8zp7yV0TQJQazCxXmxNAbOcugqjZE0BuYTTpvxgUQGLtZdefWBRAAdcdykqZFECHKKBGw9oUQFPRM9oLHRVAYRw8GidgFUDAd1KkF6QVQOSNYB7g6BVAC7K6NoMuFkCHoDqkA3UWQAiUWiZkvBZAF7FQhacEF0CeyCqS0E0XQLly6ibilxdAyIKhJt\u002fiF0AS1o59yi4YQNx9OyGnexhALEaYEHjJGECKmhtUQBgZQJ7J3\u002f0CaBlAEKnBKcO4GUDDmn\u002f9gwoaQLn02KhIXRpAtsytZRSxGkD6KB946gUbQEKXry7OWxtAdStk4sKyG0Ad5+X2ywocQP6Ko9rsYxxAV9TzBim+HEDIJjgAhBkdQIKk\u002f1UBdh1A5bUqo6TTHUA5Ag+OcTIeQI7am8hrkh5Adxh\u002fEJfzHkDZcUov91UfQJBDmfqPuR9A\u002f2kbqjIPIECihyKVPUIgQFnfsbvqdSBAWx5sITyqIECO01rQM98gQHXIAtnTFCFA5Jp4Uh5LIUAZmHVaFYIhQCTabBW7uSFAa6igrhHyIUApHDhYGysiQKoJVUvaZCJAKy8qyFCfIkBOqhEWgdoiQNa0o4NtFiNAwKnNZhhTI0BoU+kchJAjQOyD1AqzziNAY\u002fgInacNJEAciLRHZE0kQKKg0YbrjSRAug9A3j\u002fPJEABHN7ZYxElQF7toQ1aVCVAQ0azFSWYJUCbjoWWx9wlQI4x8jxEIiZA\u002fU5Tvp1oJkD5wZ7Y1q8mQPl8gVLy9yZAJD17+\u002fJAJ0CIlfqr24onQJlTeUWv1SdAzz2ZsnAhKEChLUHnIm4oQByGuuDIuyhAAAjPpWUKKUC8BOdG\u002fFkpQFLxJ96PqilAkFqTjyP8KUB\u002fOyaJuk4qQIu3+AJYoipAZDleP\u002f\u002f2KkAg+AWLs0wrQJjjGz14oytAaPlpt1D7K0ABBHpmQFQsQNzEt8FKrixAU4uTS3MJLUBZOaWRvWUtQKa3zywtwy1AZ9pkwcUhLkAeuEn\u002fioEuQOhzG6KA4i5A4HxUcapEL0C2Q3JADKgvQBW0jfdUBjBA\u002fy+jtEM5MEBOTLBT1GwwQJ0KO9cIoTBAXcUsSOPVMECnfea1ZQsxQHhpVTaSQTFAT8MH5mp4MUDp20Ho8a8xQAFvE2cp6DFA1DttkxMhMkBB4jalsloyQHgFZdsIlTJA97QPfBjQMkDKHInU4wszQNV9dDltSDNAP2\u002fdBreFM0CtaU+gw8MzQF2d7XCVAjRA+ROL6y5CNEA2H8OKkoI0QAEVEtHCwzRAS1ruSMIFNUCGveGEk0g1QJ4hox85jDVAkXowvLXQNUCVHOkFDBY2QPdeqLA+XDZAg5PgeFCjNkC7U7YjROs2QLkkHH8cNDdAEXPuYdx9N0CD5w+shsg3QL0VhkYeFDhAX4aWI6ZgOEAxHeQ+Ia44QNrcjJ2S\u002fDhAGglITv1LOUD1qIRpZJw5QK5piBHL7TlA9eOOcjRAOkCPROnCo5M6QIVZHkMc6DpAQQULPqE9O0C1GAMJNpQ7QBuW8gPe6ztAP11\u002fmZxEPEDqQis\u002fdZ48QI6UdnVr+TxAzgkDyIJVPUD0JLfNvrI9QNYD4igjET5AsqJfh7NwPkAskr2ic9E+QAYiYEBnMz9A6QGoMZKWP0DvWRhU+Po\u002fQAyuvshOMEBANKgJ8MJjQECKDleh2pdAQDmmcOSXzEBA\u002fkiUx\u002fwBQUARaIhfCzhBQFDQsMfFbkFAU7AjIi6mQUBn4b6XRt5BQBl0PVgRF0JAW4FNmpBQQkDqQKabxopCQPNlHqG1xUJAvcLC9l8BQ0BkNO3vxz1DQFHXW+fvekNAe4VIP9q4Q0Bhn4BhifdDQIwgfb\u002f\u002fNkRAqAB70j93REAC4pMbTLhEQJ0O1yMn+kRAlMRifNM8RUD20n2+U4BFQPSHsYuqxEVAovHjjdoJRkABcnJ35k9GQIynTAPRlkZAY6sP9ZzeRkDzpSEZTSdHQE67zUTkcEdAPlBgVmW7R0BJqUM10wZIQJLkHNIwU0hA4k\u002fpJoGgSEDeGxw3x+5IQMFtvA8GPklAjdCDx0COSUAHB\u002f1+et9JQK8\u002fo2C2MUpAwqsBofeESkDtetN+QdlKQFo8JEOXLktA0KZwQfyES0D4yMfXc9xLQCaj7G4BNUxA5Ct4eqiOTECvwPt4bOlMQPUDJPRQRU1ARCrcgFmiTUBTt3G\u002fiQBOQMqsuFvlX05ACywwDXDATkBejCeXLSJPQA3n48ghhU9AqBrGfVDpT0C7o7jOXidQQO7i+I22WlBAZEzyfLGOUEC7rk+iUcNQQBJdLAuZ+FBApaYoy4kuUUBlj378JWVRQJfKFsBvnFFA8fedPWnUUUBWJJqjFA1SQNuOgCd0RlJACLPLBYqAUkAimRGCWLtSQE5tGufh9lJAs173higzU0AWxxm7LnBTQCycauT2rVNAaitia4PsU0A\u002fISDA1itUQLbcg1rza1RAYhBFutusVECDsQxnku5UQJw2jvAZMVVADSah7nR0VUAI9loBprhVQLc+KdGv\u002fVVArT\u002fsDpVDVkCjuRF0WIpWQG4dsML80VZAmxGixYQaV0BFT6JQ82NXQJfXZ0BLrldA+oLCeo\u002f5V0D36rfuwkVYQBqwoJToklhAqxxGbgPhWEDsJQCHFjBZQGXM0\u002fMkgFlA5dyR0zHRWUA5E\u002fZOQCNaQNifxphTdlpAwRH07W7KWkDRpbmVlR9bQKD8veHKdVtApTg0LhLNW0BPhf3hbiVcQNQIy27kflxA30FAUXbZXEBy0hURKDVdQG25PEH9kV1A2\u002fsBgPnvXUDuvzJ3IE9eQGXaQNx1r15AUtBncP0QX0BpTtIAu3NfQHAXwGay119AojXWw3MeYEDdc7oqr1FgQLpyQGeNhWBAuqj0fhC6YEDCgtB9Ou9gQGjQTnYNJWFALXGAgYtbYUBnQyG\u002ftpJhQMNVrVWRymFAAFx2ch0DYkAXaLlJXTxiQDfotBZTdmJAv+q+GwGxYkD+qFuiaexiQJFZVPuOKGNAVUvOfnNlY0CvSWKMGaNjQFtLNIuD4WNAUmwL6rMgZEAANGofrWBkQJcop6lxoWRAgLAFDwTjZEDoQs\u002fdZiVlQD7obKycaGVA+guBGaisZUA5oAHMi\u002fFlQIyUUnNKN2ZA3qBgx+Z9ZkCAZbyIY8VmQG\u002fhtYDDDWdA5z94gQlXZ0Ax\u002fiVmOKFnQDRr9RJT7GdASoFNdVw4aEDyG+ODV4VoQFCK1j5H02hArX\u002fRry4iaUAhYyXqEHJpQHb\u002f6QrxwmlA2ZQcOdIUakAETb+lt2dqQIQT+Yuku2pAMdM1MZwQa0AXGkfloWZrQDQlhQK5vWtAA1Xw7eQVbEC+DFMXKW9sQO78Y\u002fmIyWxAItvoGQglbUD8h9kJqoFtQOykg2Vy321ADpuu1GQ+bkCOFMAKhZ5uQMvp4MbW\u002f25AOIQi1F1ib0Cxt6QJHsZvQCYKXqWNFXBA9FiMw6xIcECLu3ZdbnxwQGjui3fUsHBAORikHOHlcEABKxVelhtxQNCFx1P2UXFAKthKHAOJcUDMR+vcvsBxQKLZxsEr+XFA3B7j\u002fUsyckDCJkPLIWxyQH62\u002fWqvpnJAVMdTJffhckBxTMdJ+x1zQA9BMi++WnNA7P\u002fdM0KYc0Dt5Jq9idZzQMQ52DmXFXRA2268HW1VdEAAoT3mDZZ0QCFtOhh813RA6hKTQLoZdUBE50L0ylx1QLoXetCwoHVAxL+3em7ldUDeUOSgBit2QMBObPl7cXZAYWBbQ9G4dkAVt3dGCQF3QMDMXdMmSndAOXqcwyyUd0D2ZtH5Hd93QPrSxWH9KnhAhryL8M13eEArYpukksV4QMgi8YVOFHlAc7wrpgRkeUCF66oguLR5QARrrhpsBnpAbFd1wyNZekCF9V1U4qx6QPPdBRGrAXtAII9qR4FXe0CzZgpQaK57QMUDBo5jBnxAPhNCb3ZffECfh4lspLl8QGU9sAnxFH1A4Q221V9xfUArUepq9M59QCfRD2+yLX5AuS6Bk52NfkCxulWVue5+QNHDhj0KUX9AQ1sVYZO0f0C3SJhwrAyAQP0VrlWvP4BAguvLXFRzgEB3aUOJnaeAQBkQzOSM3IBAgpWXfyQSgUD6e2ZwZkiBQPHpnNRUf4FA\u002fcNX0PG2gUAQCoKOP++BQIN46kBAKIJA5W1ZIPZhgkBoFqdsY5yCQMLd0WyK14JATSgVb20Tg0CaVADJDlCDQOUFjtdwjYNAsbg7\u002f5XLg0BRoiGsgAqEQE3cClIzSoRAp9yNbLCKhEC\u002fOyV\u002f+suEQDPJSBUUDoVAQ\u002fCGwv9QhUD5bJ4iwJSFQA5TmNlX2YVAf2fik8kehkDtzWkGGGWGQKMKtu5FrIZAvVoEE1b0hkDpYmNCSz2HQFU2z1Qoh4dAnbZNK\u002fDRh0DvTQuwpR2IQIEEeNZLaohAdfJkm+W3iEA3DyIFdgaJQOFfnCMAVolA"},"y":{"dtype":"f8","bdata":"doMw+2qj0j3KS+Eww6zZPTTsVJ2houE9aEJxct4o6D3RHlzO3IDwPbSz+0AafPY9LApLqL+M\u002fj1+rFvZXbIEPlAeHn1I9ws+SVKCoJjXEj78jig89VEZPhnwjVFB9yA+NcEm1mmsJj69P8mizDcuPgI\u002ffE6+FDQ+IuPOLqmdOj45IoulEpdBPo4NeeqwL0c+aFpe\u002f5B6Tj41zBumMvpTPgbLJCTFHVo+teQ4zx4GYT7INtJUDiJmPvmuSuBCsmw+9zWR\u002fkGNcj4NKL2Dxet3Pg1w0PFfwn4+RWDsesm4gz51rafuaziJPomuqgrnFJA+IclAF81zlD45F+VAe\u002fCZPpieM+JsZ6A+uKFTL86wpD7e0abqkgaqPrHGAfC5UrA+BYJRvlNrtD6QouOUE3m5PmZxuZGmsL8+E+crJnWowz58AnWNUVLIPl9GP9g2As4+2P86TDx20j62U2GrVafWPlvR5KqCuNs+9XBnmvnp4D6dKXAlYpXkPg+72Kn2+ug+\u002f7JmWKE77j5OiU9hoz7yPuhT6wau9fU+APAxc8Nb+j7q60ooI43\u002fPhoescXo1AI\u002fHtODivlqBj\u002f6H7G1FJ0KPwnpu4v4gQ8\u002f\u002fObWkH+ZEj\u002fnPyCqJeYVPyPTPqN5thk\u002f2etvmZMbHj+9PZ7NFJQhP1uPAqdOeCQ\u002ffXWjw4LFJz\u002f2fDOAmYcrP+7j76BXyy8\u002f\u002fNEeNy1PMj8flGcBiAc1P1u01KtVFjg\u002fLZWcz4mDOz+zZG9EZ1c\u002fP118jEQ5zUE\u002fHxm+prAqRD82ESKBg8hGP7TORi8fq0k\u002frffY7OfWTD\u002fPMMpJFShQP+ihAHWGDVI\u002fJnsiTr4dVD9VCjeBjlpWP+HsFvGZxVg\u002fu2lVskpgWz8UOeHBxytePy3bF091lGA\u002fN0pNdxosYj\u002fZ4Xg049xjP+gifJSppmU\u002f7GU1WA2JZz8g2BHkb4NpPx8H573wlGs\u002fnnyhtGq8bT8C9oPNcfhvP4TjmAipI3E\u002fY2ZFqIdTcj93Rzz7sopzPxg6HHzmx3Q\u002fG5a8eLwJdj8372w6sE53P2HPCsoglXg\u002faKK\u002fTlTbeT95skMDfB97P6XgfLq4X3w\u002fw9VK6R+afT+m2GEowcx+P2OpTB6s9X8\u002fb92PX3uJgD9GfZPmYRGBP3nD+cGkkYE\u002f1lHbKmwJgj\u002fnSevQ8HeCPxWtlCV\u002f3II\u002fa+oiino2gz+XTHNUYIWDP+94NJ7KyIM\u002f15R\u002f03IAhD9i+5b2MyyEPyENyo8MTIQ\u002fgHTcQSBghD\u002fM4c\u002f8uGiEP4OMh8pHZoQ\u002fD+thMmVZhD\u002fvG4wy0UKEPzOqcM9yI4Q\u002fd4IuO1f8gz8A1nOYsM6DP0ZWY13Um4M\u002f9y1KXDllgz89rN14dSyDPwfjdRE784I\u002fqptFJFa7gj87BOk4qYaCP341zhYqV4I\u002fObj5UN4ugj\u002fxgYOv1w+CP0+h5X4w\u002fIE\u002f4\u002fXczAf2gT9rOjaaff+BP\u002fzIdgivGoI\u002fOunoibJJgj+ufjYalI6CP6\u002fPcIVR64I\u002farYtw9Zhgz8SEUVr+vODP4AZtkl6o4Q\u002fiOdSF\u002fhxhT\u002foTv5c9mCGP6E5iYfVcYc\u002fmYmKMtGliD9W99+w\u002ff2JP2yk1tlFe4s\u002fasE9ImkejT9p49II+ueOP1Fawm4ubJA\u002fyip2deN3kT+x4ocEH5eSPy+a\u002fE\u002fMyZM\u002fJZf1D78PlT+\u002fnfr5s2iWP9K2M3lR1Jc\u002fs7uPpihSmT\u002fAD\u002faAtuGaPzHQqWRlgpw\u002fT1v4v44znj8AiTICffSfP+wzZ+A24qA\u002fuFG3BkrRoT8jszp7DceiP2aVYRUUw6M\u002fEJsrXO\u002fEpD8y0F\u002fuMMylP2281O5r2KY\u002fwK26bzbppz8fjL\u002fXKv6oP03U5TvpFqo\u002f7vIIqRgzqz+VOkhYaFKsP8JV7smQdK0\u002fWJPjwlSZrj\u002fbBkspgsCvP0PJyF75dLA\u002fQA\u002f3VsYKsT8cO4uBoaGxP4Bx2\u002fKKObI\u002fNt+CXonSsj9Q6sgTqmyzPw9KEugACLQ\u002fDgedEKiktD+1xRHtv0K1P5nEsMRu4rU\u002fqd8NeOCDtj8ob2spRie3P6xPz93VzLc\u002f0bHnGMp0uD8aEL91YR+5Pwr8GD7ezLk\u002fXiEeAoZ9uj8RJr8xoTG7P2qy7rh66bs\u002f5\u002faFn1+lvD\u002fjyletnmW9P+hhqBKIKr4\u002fzvj1FG30vj8d87y\u002fn8O\u002fPzNIVUw5TMA\u002ftJJDK5y5wD+gwwLNISrBP50wzVPzncE\u002fXQ7CkDkVwj9UUqHgHJDCPx9g8gfFDsM\u002foahiDlmRwz+hj0kZ\u002fxfEP4eCY0XcosQ\u002f1mv9fxQyxT\u002fqsPFfysXFP5Gb\u002fv4eXsY\u002feWsh1DH7xj8IQr+PIJ3HPyzSe\u002foGRMg\u002fFIyr1\u002f7vyD+fhlLMH6HJP2yxmUt\u002fV8o\u002fIk+QiTATyz8AOvB0RNTLP4NhcLjJmsw\u002fChv7w8xmzT\u002fynN7dVzjOP6b\u002fxjtzD88\u002fc4wEIyXszz\u002fWsagHOWfQP2qefG8u29A\u002f2QN8gfNR0T9xqq1YiMvRP2u5+IvsR9I\u002fyV6NRh\u002fH0j8ICjReH0nTPxJqS2brzdM\u002fIF84voFV1D8M8g6a4N\u002fUP2F2SAQGbdU\u002fdlFx1+\u002f81T91QNium4\u002fWP+PjcM0GJdc\u002fNRdL+i291z9gNjdSDVjYP\u002f3Baw6g9dg\u002fYINBQOCV2T\u002f08F6CxjjaP9+e8J9J3to\u002fSHDRMl6G2z8vdsg59jDcP3JyQqgA3tw\u002f5mYo8WiN3T\u002fMIqqOFj\u002feP\u002fQ5Aons8t4\u002flT1f\u002fsio3z8wyh1XQjDgP1WmQEX5jOA\u002fk51wqG\u002fq4D9NM2KXiEjhP+j8Gbkjp+E\u002fb2b\u002fJB0G4j\u002fCFqJLTWXiP18fMemIxOI\u002f8riJAqEj4z9raKXtYoLjP0VYDWaY4OM\u002fONDSrQc+5D+wcWO7c5rkP1qkY3Sc9eQ\u002fufKK9T5P5T8ggE3nFaflPyfb697Z\u002fOU\u002ffNpPy0FQ5j9GoepsA6HmPysXltfT7uY\u002fZtdL\u002fWc55z91rVVAdYDnP8X9cAuyw+c\u002fVdE3btYC6D\u002f4hwC8nD3oP7NHSSvCc+g\u002f6O2ucwel6D\u002fuSmFoMdHoP8hxAI0J+Og\u002fem\u002fRol4Z6T+nMUQsBTXpP7\u002f+2OTXSuk\u002f662RK7ha6T9aoEFejmTpP9\u002f2PiRKaOk\u002fhAkvp+Jl6T9R7Oa4Vl3pP4PNneWsTuk\u002fOfn4cfM56T+K7MZEQB\u002fpP9+Yjryw\u002fug\u002fWCNocWnY6D9UYePjlazoP3FZDBpoe+g\u002fZH\u002flKxhF6D+yo\u002fDA4wnoP6AumYANyuc\u002fiPKCd9yF5z9\u002fmedzmz3nPy2dSFuY8eY\u002foEXMeyOi5j+xIqHbjk\u002fmP7XVvIgt+uU\u002fHDA561Ki5T9bQHYcUkjlP4XNAUV97OQ\u002fdRgWAyWP5D9e2kvblzDkPzzc37Qh0eM\u002fn8isYgtx4z9lqLc5mhDjP9x76rUPsOI\u002fNztWLalP4j+nuRWSn+\u002fhP7jerkInkOE\u002f+ZeY6G8x4T9f1lpkpNPgPx+kk8bqduA\u002fTW8JVWQb4D8Rr641W4LfP6RZWQW90N4\u002flWAZ9BQi3j+RRu04gXbdP6Rjv8oXztw\u002f7xffz+Yo3D+TWPkW9YbbP3fOqpdC6No\u002f89Hr+MhM2j9tfsAbfLTZP+HfwqhKH9k\u002fNwdJnx6N2D+18RLl3f3XP6k0k9Vqcdc\u002fOxoI0KTn1j8Zc7jDaGDWP9A+v7mR29U\u002fSDTjW\u002flY1T+NLwN4eNjUP3fypn\u002fnWdQ\u002fEwxFAx\u002fd0z\u002fU7sso+GHTPwc09hxN6NI\u002fudnpfvlv0j\u002f7GZnF2vjRP450Up7QgtE\u002fdNLlQ70N0T+sVb\u002fNhZnQP+1lVnYSJtA\u002f5kOjsJ1mzz+rUI5DVILOP+chGXoun80\u002ffzk23Rm9zD8VGkbPC9zLP+3yCJoB\u002fMo\u002fjNAHZQAdyj\u002fRbWkUFT\u002fJP5B4dBBUYsg\u002fVRFT9tiGxz+3cf8yxqzGP92+lYlE1MU\u002f8e2YhoL9xD9+AgbisyjEP0PHV9IQVsM\u002fiXbbUtWFwj8P6+pfQLjBP2h4ySuT7cA\u002fo1X8ThAmwD\u002fZtQvu9cO+PxSe1iwsQ70\u002fyEq\u002fMUfKuz8VW6U8x1m6P7oc+X4n8rg\u002fwvOTvNyTtz8KQZ8IVD+2P+M3SaLx9LQ\u002fJAZr9A+1sz8d+Zy6\u002fn+yP9zDh00CVrE\u002ffJWRF1M3sD9cV6xkOkiuP6pEXFkAOaw\u002fe7DN8B1Bqj9w42j8n2CoP5Lauqt6l6Y\u002f7E5KQIrlpD+OhST\u002fk0qjP4PYsFlHxqE\u002fUDbWRj9YoD9loEOKBwCeP47A0vwWeps\u002f8OWoCnsdmT9ui5lK5uiWP0C9Fnvz2pQ\u002fwPqVQCnykj9Ymyrf\u002fSyRP6NXisa1E48\u002f+Z9dXUEOjD8NfTLAU0aJPzKX3hmduIY\u002fF1PdjM5hhD81SeTInz6CP3++WSPUS4A\u002fr2WTWX4MfT+1895\u002fkdV5P1T9bxLh7HY\u002f6bZ4D6JMdD\u002fyxC8VRO9xP4yckLzqnm8\u002f5mo8mEvQaz9DpagZEmloP83F+dovYGU\u002fZqGO0yGtYj+IlkAX8EdgP+f\u002f5rZYUlw\u002fR6Zj0N6TWD8KGW42q0dVP+yrtEP1YVI\u002fWX5tNdKvTz+Pl+eMOT9LP0zUSyQJYEc\u002fJKtJpM0BRD84i7ulnhVBP9T7n3UKHD0\u002f1VsX78S9OD8dgMmFrPo0P77sNV5NvzE\u002f19v3NqD0LT\u002fXyrOolzgpPwqSaTE0LyU\u002fEsVZdVrAIT\u002fr+vb8o60dP8TG2TP3vxg\u002fi57\u002fjRmXFD+WwoxxoBYRPzGtJGatSww\u002fZR33w6JeBz\u002fJreoIHEEDP7fdbmhnpv8+oxVvugbz+T6G3NLtJjn1PutJcUa0UPE+LFBFBCAv7D5KPm58h+HmPhBATAGZh+I+Z3SkNe3v3T7oH18RpR\u002fYPj+n+HD1Y9M+OaF0XA8Yzz7Pn5BnQt7IPgBGL2nI1sM+GEQ79PKSvz4rd+JB0w+5Psi13AOr17M+QgLIOitXrz4Bk1OOErCoPlgTkVvTZaM+UMJxL6Bnnj5KhRcml8SXPpr5V\u002fk\u002fiJI+4FL8O1vTjD4f1KXaS1yGPoewJu4BTYE+FIbWkvWzej5KzO9R3I10PqC3vXB+j28+ZToOveIqaD6D5W1BUnViPnoY801MH1w+5q5ZWP5dVT6edfBVPTFQPmMwmkk9ekg+zkKY0txzQj5nrTg0m787PmslGQAYzzQ+7jE3qb8gLz4ED2oohTgnPviG9w7RRiE+orTsr\u002fKjGT64fCAY9vkSPrdbO7e8Aww+oqjveMSfBD43f9lWQUn+Pf1q8GWuLfY93ZZjgbcy8D1CbyLwDpnnPR2Q1RCzJOE9N6n1vKDX2D1Cq+dfkvPRPTp6bz3438k9xy2X4BiZwj0yAteP+am6Pa3ihCEeELM9p6fVDEIvqz2WRMAO0lSjPRDAXAd+a5s9kks02PBkkz21FBV6pFyLPVQKsqTiP4M9LEPWJhQDez1nJXKnxOZyPSwFueSPYWo9RykF2VpcYj3lHfRKGn1ZPcNjplPrpFE9vkQSVrNcSD1Altn6BcZAPdTKcdb8CDc9gvKb\u002fXiMLz0oZak1zIslPfPlHKifWR09Ty+3RLHvEz3RvLuSsQILPYPreTh6PwI9TWWB7uKW+Dwcz+y5vIXwPAveuLbJJOY86XKqF9aY3TzJfnY90rnTPO8\u002f0b\u002f1OMo8myxcyM9hwTz4QERqQ\u002fu2PKmGObJaTa48J6bFYVHsozy6mcQRgCCaPPw+HQqwFZE8WzWqqnNIhjyzxpcl4ft8PMQYXC9zzHI8N5AVW5tRaDwnWQgAzV9fPOAo0RDlLlQ8Q7z1sanlSTxX0IicrpFAPCWGYTzkJDU8cMuwKKnoKjypH5r4bxMhPDeGV3X1nBU8RqMuVv9HCzzgxgRkwisBPHuJtVFRjvU7JNXHXaL86jvdUGUFz9jgO9jqZNDz+dQ7tCN2svQLyjtpFL8HiyDAO5HLPFeA6rM7Ww+V+yGHqDvoL5p7BCCeO1+bcGv+cpI7KiUC9BeJhjvEg6hxn3N7O+yzw4CkrHA7aw\u002fYgnAzZDuOS2kzCGhYO4zn8gwYaE07MOil08qqQTsptd\u002fOmys1O9OqGL95TCk7v7hbWUAmHjvLoozBd+oROyGl\u002fML3OwU7N5PRlCoZ+To56c46kpXtOoieTypkY+E6qA2n8E1i1Dpr5TzuldTHOh47Etd+yLs6+gGkk8MmsDqKtbU6N7qiOs3fgHGbp5U6InmWAZH4iDr4HhxGVLd8OhS1WApbd3A6du+3sQjVYjp2kNCunnpVOulh+M89bkg6fABhLzG2OzqCVQgj4VgvOm9IfPxhriE6nxpXPCbkEzpKwpgW61AGOpIEvcPH9\u002fg5Ce70+rDb6zlUIvANbP\u002feOXEe1JjAMtE5ygtpjBYIwzkNMSgGqQC1OexVyVo0Hac58\u002fr9ajhemTkJJ4IW8cOLOa9bRepOTn45a\u002fDfF3h+cDlu5p1CjedhOclg5pPaYVM5"},"type":"scatter"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"margin":{"b":0,"l":0,"r":0,"t":30}}},"shapes":[{"line":{"color":"#D85A30","dash":"dot","width":1.5},"type":"line","x0":19.5768695143143,"x1":19.5768695143143,"xref":"x","y0":0,"y1":1,"yref":"y domain"},{"line":{"color":"#D85A30","dash":"dash","width":1},"opacity":0.45,"type":"line","x0":24.0,"x1":24.0,"xref":"x","y0":0,"y1":1,"yref":"y domain"},{"line":{"color":"#378ADD","dash":"dot","width":1.5},"type":"line","x0":7.314290218523622,"x1":7.314290218523622,"xref":"x","y0":0,"y1":1,"yref":"y domain"},{"line":{"color":"#378ADD","dash":"dash","width":1},"opacity":0.45,"type":"line","x0":8.0,"x1":8.0,"xref":"x","y0":0,"y1":1,"yref":"y domain"},{"line":{"color":"#1D9E75","dash":"dot","width":1.5},"type":"line","x0":17.709326384804044,"x1":17.709326384804044,"xref":"x","y0":0,"y1":1,"yref":"y domain"},{"line":{"color":"#1D9E75","dash":"dash","width":1},"opacity":0.45,"type":"line","x0":24.0,"x1":24.0,"xref":"x","y0":0,"y1":1,"yref":"y domain"}],"margin":{"l":60,"r":30,"t":50,"b":60},"font":{"family":"Source Sans Pro, sans-serif"},"legend":{"orientation":"h","yanchor":"bottom","y":1.02,"xanchor":"left","x":0},"height":440,"plot_bgcolor":"white","paper_bgcolor":"white","hovermode":"x unified","xaxis":{"showgrid":true,"gridcolor":"#eeeeee","type":"log","range":[-0.3010299956639812,2.9088869937289408],"title":{"text":"Recovery time (hours)"},"tickvals":[1,2,4,8,16,24,48,72,168,500],"ticktext":["1","2","4","8","16","24","48","72","168","500"]},"yaxis":{"showgrid":true,"gridcolor":"#eeeeee","title":{"text":"Density (log-scale kernel estimate)"},"showticklabels":false}},                        {"responsive": true}                    ).then(function(){
+                            
+var gd = document.getElementById('f6cb878a-a1cf-4711-ac1e-da876a6a6117');
+var x = new MutationObserver(function (mutations, observer) {{
+        var display = window.getComputedStyle(gd).display;
+        if (!display || display === 'none') {{
+            console.log([gd, 'removed!']);
+            Plotly.purge(gd);
+            observer.disconnect();
+        }}
+}});
+
+// Listen for the removal of the full notebook cells
+var notebookContainer = gd.closest('#notebook-container');
+if (notebookContainer) {{
+    x.observe(notebookContainer, {childList: true});
+}}
+
+// Listen for the clearing of the current output cell
+var outputEl = gd.closest('.output');
+if (outputEl) {{
+    x.observe(outputEl, {childList: true});
+}}
+
+                        })                };            </script>        </div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-recovery-distributions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Naive density of completed recovery times by incident type (log scale; censored incidents excluded)
+</figcaption>
+</figure>
+</div>
+</div>
+<p>Sample: 800 simulated incidents, 61 censored (seed 42). Dotted lines mark naive medians; dashed lines mark RTOs.</p>
+<p><strong>How to read the plot.</strong> Each coloured curve shows how recovery times are spread for one incident type: a higher curve means more incidents recover around that time. The horizontal axis is hours on a log scale, so each step to the right is a multiple, not a fixed addition. Dotted vertical lines mark the typical (median) time and dashed lines mark the target. Only completed recoveries are shown.</p>
+<p><strong>What the plot tells you.</strong> Infrastructure recoveries bunch at short times, third-party sit in the middle, and cyber spreads over a very wide range with a long right-hand tail. The cyber median is 20 hours, yet some incidents take days. Open incidents are left out, so this picture slightly understates the longest times; the survival curves later correct for that.</p>
+</section>
+<section id="incident-volume-over-time" class="level3">
+<h3 class="anchored" data-anchor-id="incident-volume-over-time">Incident volume over time</h3>
+<div id="cell-fig-volume-over-time" class="cell" data-execution_count="5">
+<details class="code-fold">
+<summary>Display code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> df.assign(quarter<span class="op">=</span>df[<span class="st">"start_dt"</span>].dt.to_period(<span class="st">"Q"</span>).astype(<span class="bu">str</span>)).groupby([<span class="st">"quarter"</span>, <span class="st">"incident_type"</span>]).size().reset_index(name<span class="op">=</span><span class="st">"n"</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> go.Figure()</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t, colour <span class="kw">in</span> PALETTE.items():</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> q[q[<span class="st">"incident_type"</span>] <span class="op">==</span> t]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    fig.add_trace(go.Bar(x<span class="op">=</span>s[<span class="st">"quarter"</span>], y<span class="op">=</span>s[<span class="st">"n"</span>], name<span class="op">=</span>LABELS[t], marker_color<span class="op">=</span>colour))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>base_layout(fig, height<span class="op">=</span><span class="dv">360</span>, barmode<span class="op">=</span><span class="st">"stack"</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>fig.update_xaxes(tickangle<span class="op">=-</span><span class="dv">45</span>, showgrid<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>fig.update_yaxes(title<span class="op">=</span><span class="st">"Incidents"</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>fig.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="fig-volume-over-time" class="cell-output cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-volume-over-time-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div style="height:360px; width:100%;">            <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script><script>if (window.MathJax && window.MathJax.Hub && window.MathJax.Hub.Config) {window.MathJax.Hub.Config({SVG: {font: "STIX-Web"}});}</script>                <script>window.PlotlyConfig = {MathJaxConfig: 'local'};</script>
+        <script charset="utf-8" src="https://cdn.plot.ly/plotly-4.1.1.min.js" integrity="sha256-O24V1F27f8pb0glCkelh3cVHLNiHAJ5gCaVtq2aNch8=" crossorigin="anonymous"></script>                <div id="e689d15c-2ae1-4511-8b4f-8890d192901e" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("e689d15c-2ae1-4511-8b4f-8890d192901e")) {                    Plotly.newPlot(                        "e689d15c-2ae1-4511-8b4f-8890d192901e",                        [{"marker":{"color":"#D85A30"},"name":"Cyber","x":["2020Q1","2020Q2","2020Q3","2020Q4","2021Q1","2021Q2","2021Q3","2021Q4","2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3","2023Q4","2024Q1","2024Q2"],"y":{"dtype":"i1","bdata":"DxoWFhUUCwoQDBYVFg8MDhEW"},"type":"bar"},{"marker":{"color":"#378ADD"},"name":"Infrastructure","x":["2020Q1","2020Q2","2020Q3","2020Q4","2021Q1","2021Q2","2021Q3","2021Q4","2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3","2023Q4","2024Q1","2024Q2"],"y":{"dtype":"i1","bdata":"FxoQBw0VDwsNERIOEgoQDRMK"},"type":"bar"},{"marker":{"color":"#1D9E75"},"name":"Third-party","x":["2020Q1","2020Q2","2020Q3","2020Q4","2021Q1","2021Q2","2021Q3","2021Q4","2022Q1","2022Q2","2022Q3","2022Q4","2023Q1","2023Q2","2023Q3","2023Q4","2024Q1","2024Q2"],"y":{"dtype":"i1","bdata":"CAgKCwgSBQ0MDAwHDAsQEQoK"},"type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"margin":{"b":0,"l":0,"r":0,"t":30}}},"margin":{"l":60,"r":30,"t":50,"b":60},"font":{"family":"Source Sans Pro, sans-serif"},"legend":{"orientation":"h","yanchor":"bottom","y":1.02,"xanchor":"left","x":0},"height":360,"plot_bgcolor":"white","paper_bgcolor":"white","barmode":"stack","xaxis":{"showgrid":false,"gridcolor":"#eeeeee","tickangle":-45},"yaxis":{"showgrid":true,"gridcolor":"#eeeeee","title":{"text":"Incidents"}}},                        {"responsive": true}                    ).then(function(){
+                            
+var gd = document.getElementById('e689d15c-2ae1-4511-8b4f-8890d192901e');
+var x = new MutationObserver(function (mutations, observer) {{
+        var display = window.getComputedStyle(gd).display;
+        if (!display || display === 'none') {{
+            console.log([gd, 'removed!']);
+            Plotly.purge(gd);
+            observer.disconnect();
+        }}
+}});
+
+// Listen for the removal of the full notebook cells
+var notebookContainer = gd.closest('#notebook-container');
+if (notebookContainer) {{
+    x.observe(notebookContainer, {childList: true});
+}}
+
+// Listen for the clearing of the current output cell
+var outputEl = gd.closest('.output');
+if (outputEl) {{
+    x.observe(outputEl, {childList: true});
+}}
+
+                        })                };            </script>        </div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-volume-over-time-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Quarterly incident volume by type (flat by design: start dates are drawn uniformly)
+</figcaption>
+</figure>
+</div>
+</div>
+<p>Sample: 800 simulated incidents, 61 censored (seed 42). The simulator has no time trend, so this chart is a check on the generator, not a finding.</p>
+<p><strong>How to read the plot.</strong> Each bar is one calendar quarter. Its height is the number of incidents that started in that quarter, and the colours split the bar by incident type. The horizontal axis runs from the first to the last quarter of the observation window, and the vertical axis counts incidents. Because start dates in this study were drawn evenly across the period, the chart is a check on the simulator rather than a result.</p>
+<p><strong>What the plot tells you.</strong> Counts rise and fall from quarter to quarter by chance, with no upward or downward trend; the average is 44 incidents per quarter. That is by design, because start dates were drawn evenly across time. The chart therefore confirms the simulator behaves as intended. It says nothing about whether real incident volumes rise or fall.</p>
+
+
+<!-- -->
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation column-body">
+  <div class="nav-page nav-page-previous">
+      <a href="./index.html" class="pagination-link" aria-label="Overview">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Overview</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./survival.html" class="pagination-link" aria-label="Survival">
+        <span class="nav-page-text">Survival</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Data and method"</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Business continuity recovery time analysis: how the incidents are simulated and censored"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="st">"scripts"</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> report_setup <span class="im">import</span> <span class="op">*</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data and methodology {#sec-data}</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="fu">### Simulation design</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>The dataset comprises <span class="in">`{python} n_total`</span> incidents starting between <span class="in">`{python} str(df["start_dt"].dt.date.min())`</span> and <span class="in">`{python} str(df["start_dt"].dt.date.max())`</span>, with a snapshot date of <span class="in">`{python} str(sim.SNAPSHOT_DATE.date())`</span>. The incident mix (<span class="in">`{python} " / ".join(f"{pct(sim.TYPE_WEIGHTS[t])} {LABELS[t].lower()}" for t in TYPES)`</span>) is an assumption; it is not taken from any incident survey.</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>Each incident has an outage duration and a recovery time. Recovery is measured from incident start to full recovery, and the outage window is capped at the recovery time, so recovery is never shorter than the outage. A Gaussian copula links the two with latent correlation ρ = <span class="in">`{python} f"{sim.COPULA_RHO}"`</span>. That is the correlation of the underlying normal variables, not a rank correlation; the realised Spearman correlation between outage and true recovery is <span class="in">`{python} " / ".join(f"{realised[t]:.2f}" for t in TYPES)`</span> for cyber, infrastructure and third-party after the cap. The copula determines only <span class="in">`outage_hours`</span>, which no analysis on this page uses, so it does not affect the KM, log-rank or RTO results.</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-simulation-params</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: "Simulation parameters, generated from the simulator's constants"</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>show(sim.parameter_table())</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>**How to read the table.** Each row is one incident type. The columns give the assumed pattern of outage length and recovery time (the Lognormal, Weibull and Gamma entries are standard statistical shapes, with their settings shown), the recovery target in hours, the share of all incidents, and the basis for each setting. Every setting is an assumption chosen by the author, not a measurement.</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>**What the table tells you.** Cyber recovery is set to have the heaviest tail, infrastructure the shortest typical time, and third-party an extra vendor-notification step. Recovery targets are <span class="in">`{python} ", ".join(f"{RTO[t]:g}" for t in TYPES)`</span> hours for cyber, infrastructure and third-party. Because these settings drive every later result, differences between types are built in, not discovered. Replace them with the firm's own data before drawing operational conclusions.</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="fu">### Censoring treatment</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>Each incident has a true recovery time T and a censoring time C. The study observes min(T, C) and records the event (recovery) only if T ≤ C. Two rules apply:</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Snapshot truncation (always).** Follow-up cannot run past the snapshot date, so C is at most the time from incident start to the snapshot. Because start dates are uniform over <span class="in">`{python} f"{sim.OBS_HOURS / 24 / 365.25:.1f}"`</span> years, this affects only incidents that start in the last days before the snapshot.</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Loss to follow-up.** In the primary dataset, censoring is non-informative: C is exponentially distributed with a type-specific mean (<span class="in">`{python} ", ".join(f"{LABELS[t].lower()} {sim.LTFU_MEAN_HOURS[t]:g} hours" for t in TYPES)`</span>), independent of T. In the informative scenario, an incident is open when the data are pulled with a probability that rises with its true duration and with P1 severity, and is then cut at a random 20% to 95% of its true duration.</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>In total <span class="in">`{python} n_cens`</span> of <span class="in">`{python} n_total`</span> incidents are censored in the primary dataset (<span class="in">`{python} ", ".join(f"{LABELS[t].lower()} {int(est.loc[t, 'censored'])}" for t in TYPES)`</span>). The <span class="in">`rto_met`</span> flag is TRUE if recovery was observed within the RTO, FALSE if the observed time exceeds the RTO (recovered late or still open), and missing if the incident was censored before the RTO elapsed, because its outcome is unknown. Reported achievement rates therefore use the Kaplan-Meier estimate 1 − S(RTO).</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-dataset-summary</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="co">#| tbl-cap: "Dataset summary by incident type (Kaplan-Meier based)"</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> TYPES:</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>    e <span class="op">=</span> est.loc[t]</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>    a, lo, hi <span class="op">=</span> ACH[t]</span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>    rows.append({</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Incident type"</span>: LABELS[t], <span class="st">"N"</span>: <span class="bu">int</span>(e[<span class="st">"n"</span>]), <span class="st">"Censored"</span>: <span class="bu">int</span>(e[<span class="st">"censored"</span>]),</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>        <span class="st">"KM median (h)"</span>: <span class="ss">f"</span><span class="sc">{</span>e[<span class="st">'km_median'</span>]<span class="sc">:.1f}</span><span class="ss">"</span>,</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>        <span class="st">"KM p95 (h)"</span>: num(e[<span class="st">"km_p95"</span>], <span class="dv">1</span>),</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>        <span class="st">"RTO (h)"</span>: <span class="ss">f"</span><span class="sc">{</span>RTO[t]<span class="sc">:g}</span><span class="ss">"</span>,</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>        <span class="st">"P(recovered within RTO)"</span>: <span class="ss">f"</span><span class="sc">{</span>pct(a, <span class="dv">1</span>)<span class="sc">}</span><span class="ss"> [</span><span class="sc">{</span>pct(lo, <span class="dv">1</span>)<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>pct(hi, <span class="dv">1</span>)<span class="sc">}</span><span class="ss">]"</span>,</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>show(pd.DataFrame(rows))</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a><span class="in">`{python} NOTE`</span> KM p95 is "not reached" when the curve never falls to 0.05.</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>**How to read the table.** Each row is an incident type. "Censored" counts incidents still open when the data were pulled, so their final recovery time is unknown. The median is the middle recovery time. The 95th percentile (p95) is the time within which 95 of 100 incidents recover. The last column is the estimated chance of recovering within the target, with a 95% range in brackets showing statistical uncertainty.</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>**What the table tells you.** Of <span class="in">`{python} n_total`</span> incidents, <span class="in">`{python} n_cens`</span> were still open when the data were pulled. Chances of meeting the target are <span class="in">`{python} pct(ACH['cyber'][0])`</span> for cyber, <span class="in">`{python} pct(ACH['infrastructure'][0])`</span> for infrastructure and <span class="in">`{python} pct(ACH['third_party'][0])`</span> for third-party, so cyber and infrastructure come close to coin-flip odds. Cyber also has by far the longest tail: its p95 is <span class="in">`{python} hrs(est.loc['cyber', 'km_p95'])`</span>, against <span class="in">`{python} hrs(est.loc['infrastructure', 'km_p95'])`</span> for infrastructure. Typical times and tail risk tell different stories, which is why one average is a poor summary.</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a><span class="fu">## Descriptive analysis</span></span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a><span class="fu">### Recovery time distributions</span></span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>The kernel density below uses completed recoveries only and is labelled naive. It extends to the largest observed completed recovery time.</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-recovery-distributions</span></span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Naive density of completed recovery times by incident type (log scale; censored incidents excluded)"</span></span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-alt: "Overlaid density curves of completed recovery times for cyber, infrastructure and third-party incidents on a log time axis, with median and RTO markers."</span></span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> gaussian_kde</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>unc <span class="op">=</span> df[<span class="op">~</span>df[<span class="st">"censored"</span>]]</span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>xmax <span class="op">=</span> unc[<span class="st">"recovery_hours"</span>].<span class="bu">max</span>()</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.logspace(np.log10(<span class="fl">0.5</span>), np.log10(xmax), <span class="dv">600</span>)</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> go.Figure()</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t, colour <span class="kw">in</span> PALETTE.items():</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>    vals <span class="op">=</span> unc.loc[unc[<span class="st">"incident_type"</span>] <span class="op">==</span> t, <span class="st">"recovery_hours"</span>].to_numpy()</span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>    dens <span class="op">=</span> gaussian_kde(np.log(vals), bw_method<span class="op">=</span><span class="fl">0.45</span>)(np.log(x))</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>    fig.add_trace(go.Scatter(x<span class="op">=</span>x, y<span class="op">=</span>dens, fill<span class="op">=</span><span class="st">"tozeroy"</span>, mode<span class="op">=</span><span class="st">"lines"</span>, name<span class="op">=</span>LABELS[t],</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>                             line<span class="op">=</span><span class="bu">dict</span>(color<span class="op">=</span>colour, width<span class="op">=</span><span class="fl">2.5</span>), fillcolor<span class="op">=</span><span class="ss">f"rgba(</span><span class="sc">{</span>RGBA[t]<span class="sc">}</span><span class="ss">,0.20)"</span>))</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>    fig.add_vline(x<span class="op">=</span><span class="bu">float</span>(np.median(vals)), line_dash<span class="op">=</span><span class="st">"dot"</span>, line_color<span class="op">=</span>colour, line_width<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>    fig.add_vline(x<span class="op">=</span>RTO[t], line_dash<span class="op">=</span><span class="st">"dash"</span>, line_color<span class="op">=</span>colour, line_width<span class="op">=</span><span class="dv">1</span>, opacity<span class="op">=</span><span class="fl">0.45</span>)</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>base_layout(fig, hovermode<span class="op">=</span><span class="st">"x unified"</span>)</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>fig.update_xaxes(<span class="bu">type</span><span class="op">=</span><span class="st">"log"</span>, <span class="bu">range</span><span class="op">=</span>[np.log10(<span class="fl">0.5</span>), np.log10(xmax)], title<span class="op">=</span><span class="st">"Recovery time (hours)"</span>,</span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a>                 tickvals<span class="op">=</span>[<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">24</span>, <span class="dv">48</span>, <span class="dv">72</span>, <span class="dv">168</span>, <span class="dv">500</span>], ticktext<span class="op">=</span>[<span class="st">"1"</span>, <span class="st">"2"</span>, <span class="st">"4"</span>, <span class="st">"8"</span>, <span class="st">"16"</span>, <span class="st">"24"</span>, <span class="st">"48"</span>, <span class="st">"72"</span>, <span class="st">"168"</span>, <span class="st">"500"</span>])</span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>fig.update_yaxes(title<span class="op">=</span><span class="st">"Density (log-scale kernel estimate)"</span>, showticklabels<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>fig.show()</span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a><span class="in">`{python} NOTE`</span> Dotted lines mark naive medians; dashed lines mark RTOs.</span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>**How to read the plot.** Each coloured curve shows how recovery times are spread for one incident type: a higher curve means more incidents recover around that time. The horizontal axis is hours on a log scale, so each step to the right is a multiple, not a fixed addition. Dotted vertical lines mark the typical (median) time and dashed lines mark the target. Only completed recoveries are shown.</span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>**What the plot tells you.** Infrastructure recoveries bunch at short times, third-party sit in the middle, and cyber spreads over a very wide range with a long right-hand tail. The cyber median is <span class="in">`{python} hrs(est.loc['cyber', 'naive_median'])`</span>, yet some incidents take days. Open incidents are left out, so this picture slightly understates the longest times; the survival curves later correct for that.</span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a><span class="fu">### Incident volume over time</span></span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-volume-over-time</span></span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Quarterly incident volume by type (flat by design: start dates are drawn uniformly)"</span></span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-alt: "Stacked bars of incidents per quarter by type; volumes fluctuate without trend."</span></span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-121"><a href="#cb5-121" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> df.assign(quarter<span class="op">=</span>df[<span class="st">"start_dt"</span>].dt.to_period(<span class="st">"Q"</span>).astype(<span class="bu">str</span>)).groupby([<span class="st">"quarter"</span>, <span class="st">"incident_type"</span>]).size().reset_index(name<span class="op">=</span><span class="st">"n"</span>)</span>
+<span id="cb5-122"><a href="#cb5-122" aria-hidden="true" tabindex="-1"></a>fig <span class="op">=</span> go.Figure()</span>
+<span id="cb5-123"><a href="#cb5-123" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t, colour <span class="kw">in</span> PALETTE.items():</span>
+<span id="cb5-124"><a href="#cb5-124" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> q[q[<span class="st">"incident_type"</span>] <span class="op">==</span> t]</span>
+<span id="cb5-125"><a href="#cb5-125" aria-hidden="true" tabindex="-1"></a>    fig.add_trace(go.Bar(x<span class="op">=</span>s[<span class="st">"quarter"</span>], y<span class="op">=</span>s[<span class="st">"n"</span>], name<span class="op">=</span>LABELS[t], marker_color<span class="op">=</span>colour))</span>
+<span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a>base_layout(fig, height<span class="op">=</span><span class="dv">360</span>, barmode<span class="op">=</span><span class="st">"stack"</span>)</span>
+<span id="cb5-127"><a href="#cb5-127" aria-hidden="true" tabindex="-1"></a>fig.update_xaxes(tickangle<span class="op">=-</span><span class="dv">45</span>, showgrid<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a>fig.update_yaxes(title<span class="op">=</span><span class="st">"Incidents"</span>)</span>
+<span id="cb5-129"><a href="#cb5-129" aria-hidden="true" tabindex="-1"></a>fig.show()</span>
+<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a><span class="in">`{python} NOTE`</span> The simulator has no time trend, so this chart is a check on the generator, not a finding.</span>
+<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>**How to read the plot.** Each bar is one calendar quarter. Its height is the number of incidents that started in that quarter, and the colours split the bar by incident type. The horizontal axis runs from the first to the last quarter of the observation window, and the vertical axis counts incidents. Because start dates in this study were drawn evenly across the period, the chart is a check on the simulator rather than a result.</span>
+<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a>**What the plot tells you.** Counts rise and fall from quarter to quarter by chance, with no upward or downward trend; the average is <span class="in">`{python} f"{len(df) / q['quarter'].nunique():.0f}"`</span> incidents per quarter. That is by design, because start dates were drawn evenly across time. The chart therefore confirms the simulator behaves as intended. It says nothing about whether real incident volumes rise or fall.</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
+<p>© 2026 Patrick Lefler ⦁ <a href="./license.html">MIT License</a> ⦁ Built with R &amp; Quarto</p>
+</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

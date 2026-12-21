@@ -1,5 +1,13 @@
 # Changelog
 
+## feature/website
+
+- Single page converted to a five-page Quarto website: Overview, Data, Survival, Findings, Reproducibility, with a left sidebar, logo and favicon.
+- Shared setup moved to `scripts/report_setup.py`, imported by every page.
+- Reproducibility page built from the standard template (Quick start, Environment, Pipeline, Data, Parameters and seeds, Tests with rendered pytest results, Known limitations, Licenses, Session information).
+- Cross-page links updated; no content or numbers changed.
+- "How to read" and "What it tells you" notes added under every table and plot (20 pairs), with numbers quoted from the same objects as the output.
+
 ## fix/survival-review
 
 Fixes made after the critical review of commit `e1855e9`. Finding IDs (F-n) refer to that review.

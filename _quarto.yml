@@ -3,30 +3,54 @@ project:
   output-dir: docs
   render:
     - index.qmd
+    - data.qmd
+    - survival.qmd
+    - findings.qmd
+    - reproducibility.qmd
     - license.qmd
   resources:
     - verification.txt
 
 website:
   title: "Business continuity recovery time analysis"
+  favicon: assets/images/favicon.svg
+  search: false
+  page-navigation: true
+  sidebar:
+    logo: assets/images/logo.svg
+    logo-alt: "Seeking Eureka"
+    style: floating
+    contents:
+      - href: index.qmd
+        text: Overview
+      - href: data.qmd
+        text: Data
+      - href: survival.qmd
+        text: Survival
+      - href: findings.qmd
+        text: Findings
+      - href: reproducibility.qmd
+        text: Reproducibility
   page-footer:
     center: "© 2026 Patrick Lefler ⦁ [MIT License](license.qmd) ⦁ Built with R & Quarto"
 
 format:
   html:
+    code-copy: true
+    code-fold: true
+    code-overflow: wrap
+    code-summary: "Display code"
+    code-tools: true
+    fig-align: center
+    fig-height: 7
+    fig-width: 10
+    lightbox: true
+    linkcolor: "#0166CC"
+    page-layout: full
+    smooth-scroll: true
     theme: [sandstone, theme.scss]
     toc: true
-    toc-depth: 3
     toc-title: "Contents"
-    toc-location: right
-    smooth-scroll: true
-    code-fold: true
-    code-tools: false
-    code-summary: "Show code"
-    fig-align: center
-    fig-width: 9
-    fig-height: 5.5
-    lightbox: true
 
 execute:
   echo: true
